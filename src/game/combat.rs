@@ -1,11 +1,8 @@
-//! Per-tick unit behaviour. Covers attacks, deployment and lifetimes.
-
 use super::constants::length;
 use super::movement::keep_ground_units_on_bridges;
 use super::state::GameState;
 use super::types::*;
 
-/// A melee hit that lands after all units have acted this tick.
 struct PendingMelee {
     target_id: EntityId,
     damage: f64,
@@ -17,8 +14,6 @@ struct PendingMelee {
 }
 
 impl GameState {
-    /// Advances every unit by `dt`. Melee damage resolves after all units have
-    /// acted, so simultaneous attacks don't depend on array order.
     pub fn update_units(&mut self, dt: f64) {
         let mut pending: Vec<PendingMelee> = Vec::new();
 
@@ -131,7 +126,6 @@ impl GameState {
         }
     }
 
-    /// Starts an attack: melee queues a hit, projectile units launch a missile.
     fn attack_unit(
         &mut self,
         unit: &mut Unit,
@@ -178,7 +172,6 @@ impl GameState {
         }
     }
 
-    /// Spawn-in animation. Returns `true` while the unit is still busy (cannot act).
     fn update_unit_deployment(&mut self, unit: &mut Unit, dt: f64) -> bool {
         if unit.appearance_delay > 0.0 {
             let remaining = (unit.appearance_delay - dt).max(0.0);
@@ -198,7 +191,6 @@ impl GameState {
     }
 }
 
-/// Timed units (turrets) die when their lifetime runs out. Returns `true` if the unit expired.
 fn update_unit_lifetime(unit: &mut Unit, dt: f64) -> bool {
     let Some(lifetime) = unit.lifetime.as_mut() else {
         return false;

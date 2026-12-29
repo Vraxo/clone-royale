@@ -1,16 +1,8 @@
-//! The match loop. Advances the match one fixed step at a time, with overtime and tiebreaker rules.
-//! Every host (window, server, headless runner) advances the match through
-//! [`GameState::step_game`].
-
 use super::constants::*;
 use super::state::GameState;
 use super::types::*;
 
 impl GameState {
-    /// Advances the match by `dt` seconds.
-    ///
-    /// `bot_side` names the side driven by the bot. `None` lets both sides run
-    /// the bot, which is what headless simulations use.
     pub fn step_game(&mut self, dt: f64, bot_side: Option<Side>) {
         if self.game_over {
             return;
@@ -66,8 +58,6 @@ impl GameState {
         self.check_game_end();
     }
 
-    /// Runs the match to completion with both sides bot-controlled.
-    /// Returns the number of steps taken; `max_steps` is a safety cap.
     pub fn run_to_completion(&mut self, max_steps: usize) -> usize {
         let mut steps = 0;
         while !self.game_over && steps < max_steps {
@@ -77,7 +67,6 @@ impl GameState {
         steps
     }
 
-    /// Seconds per energy, which speeds up with double energy and in overtime.
     fn energy_interval(&self) -> f64 {
         if self.phase == MatchPhase::Overtime {
             let overtime_time = self.time - REGULATION_SECONDS;
@@ -109,7 +98,6 @@ impl GameState {
         ]);
     }
 
-    /// Sudden-death phase: the field is cleared and every tower bleeds out.
     fn begin_tiebreaker(&mut self) {
         self.phase = MatchPhase::Tiebreaker;
         self.units.clear();
@@ -182,7 +170,6 @@ impl GameState {
         }
     }
 
-    /// Every tower loses HP each tick. The side whose last tower drops first loses.
     fn update_tiebreaker(&mut self, dt: f64) {
         let damage = TIEBREAKER_DAMAGE_PER_SECOND * dt;
 
@@ -298,8 +285,9 @@ mod tests {
 
     #[test]
     fn bot_matches_always_finish_within_the_match_cap() {
-        // Regulation + overtime + tiebreaker, at 30 Hz, with headroom.
-        let max_steps = ((REGULATION_SECONDS + OVERTIME_SECONDS + 60.0) / SIMULATION_STEP) as usize;
+        const TIEBREAKER_ALLOWANCE_SECONDS: f64 = 60.0;
+        let match_cap_seconds = REGULATION_SECONDS + OVERTIME_SECONDS + TIEBREAKER_ALLOWANCE_SECONDS;
+        let max_steps = (match_cap_seconds / SIMULATION_STEP) as usize;
         for seed in 1..=4u32 {
             let mut state = GameState::new(seed * 7919);
             let steps = state.run_to_completion(max_steps);
@@ -335,7 +323,6 @@ mod tests {
 mod invariant_tests {
     use crate::game::{GameState, Side, MAX_ELIXIR, SIMULATION_STEP, STARTER_DECK};
 
-    /// Runs full matches for many seeds and checks rules that must always hold.
     #[test]
     fn invariants_hold_across_seeded_matches() {
         for seed in 1..=20u32 {

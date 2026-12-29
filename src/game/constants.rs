@@ -1,5 +1,3 @@
-//! Arena geometry and match rules.
-
 use super::types::Lane;
 
 pub const FIELD_WIDTH: f64 = 540.0;
@@ -17,13 +15,11 @@ pub const DESTROYED_TOWER_LANE_DEPTH: f64 = 9.0 * ARENA_TILE_SIZE;
 
 pub const MAX_ENERGY: f64 = 10.0;
 pub const STARTING_ENERGY: f64 = 5.0;
-/// Fixed simulation tick (30 Hz), shared by every host.
 pub const SIMULATION_STEP: f64 = 1.0 / 30.0;
 
 pub const REGULATION_SECONDS: f64 = 180.0;
 pub const OVERTIME_SECONDS: f64 = 120.0;
 pub const DOUBLE_ENERGY_AT: f64 = 120.0;
-/// Seconds into overtime when energy becomes triple speed.
 pub const OVERTIME_TRIPLE_ENERGY_AT: f64 = 60.0;
 pub const TIEBREAKER_DAMAGE_PER_SECOND: f64 = 1200.0;
 
@@ -36,7 +32,6 @@ pub fn lane_x(lane: Lane) -> f64 {
     }
 }
 
-/// Lane a unit belongs to, from its horizontal position (bot rule).
 #[must_use]
 pub fn lane_for_x(x: f64) -> Lane {
     if x < FIELD_WIDTH / 2.0 {

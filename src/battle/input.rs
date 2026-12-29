@@ -1,5 +1,3 @@
-//! Player input. Translates keys, buttons and pointer clicks into `Battle` intents.
-
 use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
 
@@ -9,7 +7,6 @@ use crate::game::{FIELD_HEIGHT, FIELD_WIDTH};
 
 const HAND_KEYS: [KeyCode; 4] = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4];
 
-/// Field point under the cursor, or `None` when the pointer is outside the arena.
 pub fn pointer_field_point(
     windows: &Query<&Window, With<PrimaryWindow>>,
     cameras: &Query<(&Camera, &GlobalTransform), With<Camera2d>>,
@@ -80,7 +77,6 @@ pub fn control_buttons(
     }
 }
 
-/// Left-click on the arena plays the selected card. Clicks on UI controls are ignored.
 pub fn field_click(
     mouse: Res<ButtonInput<MouseButton>>,
     windows: Query<&Window, With<PrimaryWindow>>,

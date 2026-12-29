@@ -1,6 +1,3 @@
-//! Opponent AI: a fixed priority list of counter-plays keyed off enemy clusters
-//! and threats, with no randomness of its own.
-
 use super::cards::{card_def, CardKind};
 use super::constants::*;
 use super::state::GameState;
@@ -49,7 +46,6 @@ fn best_enemy_cluster(enemies: &[Unit], radius: f64) -> Option<Cluster> {
     best
 }
 
-/// Enemy units in the bot's own half are threats.
 fn is_on_own_half(unit: &Unit, side: Side) -> bool {
     match side {
         Side::Blue => unit.y > 480.0,
@@ -58,7 +54,6 @@ fn is_on_own_half(unit: &Unit, side: Side) -> bool {
 }
 
 impl GameState {
-    /// Lane with fewer friendly troops, or alternating every 5 s when tied.
     fn choose_lane(&self, side: Side) -> Lane {
         let friendly: Vec<&Unit> = self
             .units
@@ -84,7 +79,6 @@ impl GameState {
         }
     }
 
-    /// Picks the bot's next card, or `None` when nothing affordable is worth playing.
     #[must_use]
     pub fn choose_bot_action(&self, side: Side) -> Option<BotDecision> {
         let own = self.side(side);
