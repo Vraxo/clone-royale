@@ -221,6 +221,8 @@ const WHIRLBLADE: UnitStats = UnitStats {
     lifetime: None,
 };
 
+#[must_use]
+
 pub fn card_def(id: CardId) -> CardDef {
     let troop = |name, cost, count, unit| CardDef {
         id,

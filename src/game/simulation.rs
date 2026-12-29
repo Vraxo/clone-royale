@@ -41,7 +41,8 @@ impl GameState {
                 self.sides[index].think_in = next_think;
 
                 if let Some(decision) = self.choose_bot_action(side) {
-                    self.play_card(
+                    // A refused bot play just wastes the decision; the match continues.
+                    let _ = self.play_card(
                         side,
                         decision.card_id,
                         decision.lane,
@@ -262,7 +263,7 @@ mod tests {
         let energy_before = state.side(Side::Blue).energy;
 
         let placed = state.play_card(Side::Blue, card, Lane::Left, None, None, Some((105.0, 600.0)));
-        assert!(placed);
+        assert_eq!(placed, Ok(()));
         assert!((state.side(Side::Blue).energy - (energy_before - cost)).abs() < 1e-9);
         assert!(!state.side(Side::Blue).hand.contains(&card));
         assert_eq!(state.side(Side::Blue).hand.len(), 4);
@@ -273,11 +274,17 @@ mod tests {
     #[test]
     fn cannot_play_a_card_that_is_not_in_hand_or_unaffordable() {
         let mut state = GameState::new(3);
-        assert!(!state.play_card(Side::Blue, CardId::Whirlblade, Lane::Left, None, None, None));
+        assert_eq!(
+            state.play_card(Side::Blue, CardId::Whirlblade, Lane::Left, None, None, None),
+            Err(PlayError::NotInHand)
+        );
 
         state.side_mut(Side::Blue).energy = 0.0;
         let card = state.side(Side::Blue).hand[0];
-        assert!(!state.play_card(Side::Blue, card, Lane::Left, None, None, None));
+        assert_eq!(
+            state.play_card(Side::Blue, card, Lane::Left, None, None, None),
+            Err(PlayError::Unaffordable)
+        );
     }
 
     #[test]
@@ -319,6 +326,42 @@ mod tests {
         fn run_steps_for_test(&mut self, steps: usize) {
             for _ in 0..steps {
                 self.step_game(SIMULATION_STEP, Some(Side::Red));
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod invariant_tests {
+    use crate::game::{GameState, Side, MAX_ELIXIR, SIMULATION_STEP, STARTER_DECK};
+
+    /// Runs full matches for many seeds and checks rules that must always hold.
+    #[test]
+    fn invariants_hold_across_seeded_matches() {
+        for seed in 1..=20u32 {
+            let mut state = GameState::new(seed);
+            for _ in 0..9_000 {
+                state.step_game(SIMULATION_STEP, Some(Side::Red));
+
+                for side in Side::ALL {
+                    let runtime = state.side(side);
+                    assert!(runtime.energy >= 0.0 && runtime.energy <= MAX_ELIXIR + 1e-9);
+                    assert_eq!(runtime.hand.len(), 4, "seed {seed}: hand size");
+                    assert_eq!(
+                        runtime.hand.len() + runtime.draw_pile.len(),
+                        STARTER_DECK.len(),
+                        "seed {seed}: cards are neither lost nor duplicated"
+                    );
+                }
+                for tower in &state.towers {
+                    assert!(tower.hp >= 0.0 && tower.hp <= tower.max_hp, "seed {seed}: tower hp");
+                }
+                for unit in &state.units {
+                    assert!(unit.hp.is_finite(), "seed {seed}: unit hp is finite");
+                }
+                if state.game_over {
+                    break;
+                }
             }
         }
     }

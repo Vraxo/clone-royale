@@ -12,8 +12,8 @@ use bevy::prelude::*;
 use bevy::window::WindowResolution;
 
 use crate::game::{
-    card_def, lane_for_x, snap_to_arena_tile, CardId, CardKind, GameState, Side, FIELD_HEIGHT,
-    FIELD_WIDTH, SIMULATION_STEP,
+    card_def, lane_for_x, snap_to_arena_tile, CardId, CardKind, GameState, PlayError, Side,
+    FIELD_HEIGHT, FIELD_WIDTH, SIMULATION_STEP,
 };
 
 pub const WINDOW_WIDTH: f32 = FIELD_WIDTH as f32;
@@ -146,16 +146,18 @@ impl Battle {
 
         // The lane follows the half of the arena the point lies in.
         let lane = lane_for_x(point_x);
-        let played = self.game.play_card(
+        if let Err(error) = self.game.play_card(
             Side::Blue,
             card_id,
             lane,
             Some(point_x),
             Some(point_y),
             Some((point_x, point_y)),
-        );
-        if !played {
-            self.message = "That card can no longer be played.".to_string();
+        ) {
+            self.message = match error {
+                PlayError::NotInHand => "That card is no longer in your hand.".to_string(),
+                PlayError::Unaffordable => format!("You need {} energy to play {}.", card.cost, card.name),
+            };
             return;
         }
 

@@ -1,12 +1,13 @@
 //! Per-tick unit behaviour. Covers attacks, deployment and lifetimes.
 
+use super::constants::length;
 use super::movement::keep_ground_units_on_bridges;
 use super::state::GameState;
 use super::types::*;
 
 /// A melee hit that lands after all units have acted this tick.
 struct PendingMelee {
-    target_id: u32,
+    target_id: EntityId,
     damage: f64,
     side: Side,
     x: f64,
@@ -49,7 +50,7 @@ impl GameState {
                 if !target.is_building && target.is_air {
                     continue;
                 }
-                let distance = (target.x - attack.x).hypot(target.y - attack.y);
+                let distance = length(target.x - attack.x, target.y - attack.y);
                 if distance <= attack.splash_radius + target.radius {
                     self.damage_target(target.id, attack.damage);
                 }
@@ -60,7 +61,7 @@ impl GameState {
                 if tower.side == attack.side || tower.hp <= 0.0 {
                     continue;
                 }
-                let distance = (tower.x - attack.x).hypot(tower.y - attack.y);
+                let distance = length(tower.x - attack.x, tower.y - attack.y);
                 if distance <= attack.splash_radius + tower.radius {
                     self.damage_target(tower.id, attack.damage);
                 }
@@ -87,20 +88,23 @@ impl GameState {
         }
 
         if unit.is_building {
-            if let Some(target_index) = self.find_enemy_unit(unit, unit.range, false, true) {
-                let target = self.units[target_index];
-                if unit.attack_cooldown <= 0.0 {
-                    self.attack_unit(unit, target.id, target.x, target.y, pending);
+            if let Some(target_id) = self.find_enemy_unit(unit, unit.range, false, true) {
+                if let Some(target) = self.unit_by_id(target_id) {
+                    if unit.attack_cooldown <= 0.0 {
+                        self.attack_unit(unit, target.id, target.x, target.y, pending);
+                    }
                 }
             }
             return;
         }
 
         let detection_range = (unit.range + 65.0).max(105.0);
-        let enemy_index = self.find_enemy_unit(unit, detection_range, unit.targets_buildings_only, false);
-        if let Some(enemy_index) = enemy_index {
-            let enemy = self.units[enemy_index];
-            let distance = (enemy.x - unit.x).hypot(enemy.y - unit.y);
+        let enemy_id = self.find_enemy_unit(unit, detection_range, unit.targets_buildings_only, false);
+        if let Some(enemy_id) = enemy_id {
+            let Some(enemy) = self.unit_by_id(enemy_id) else {
+                return;
+            };
+            let distance = length(enemy.x - unit.x, enemy.y - unit.y);
             if distance <= unit.range + enemy.radius {
                 if unit.attack_cooldown <= 0.0 {
                     self.attack_unit(unit, enemy.id, enemy.x, enemy.y, pending);
@@ -111,11 +115,13 @@ impl GameState {
             return;
         }
 
-        let Some(tower_index) = self.find_enemy_tower(unit) else {
+        let Some(tower_id) = self.find_enemy_tower(unit) else {
             return;
         };
-        let tower = self.towers[tower_index];
-        let tower_distance = (tower.x - unit.x).hypot(tower.y - unit.y);
+        let Some(tower) = self.tower_by_id(tower_id) else {
+            return;
+        };
+        let tower_distance = length(tower.x - unit.x, tower.y - unit.y);
         if tower_distance <= unit.range + tower.radius {
             if unit.attack_cooldown <= 0.0 {
                 self.attack_unit(unit, tower.id, tower.x, tower.y, pending);
@@ -129,7 +135,7 @@ impl GameState {
     fn attack_unit(
         &mut self,
         unit: &mut Unit,
-        target_id: u32,
+        target_id: EntityId,
         target_x: f64,
         target_y: f64,
         pending: &mut Vec<PendingMelee>,
@@ -154,7 +160,7 @@ impl GameState {
                 });
             }
             UnitAttack::Projectile { speed } => {
-                let distance = (target_x - unit.x).hypot(target_y - unit.y);
+                let distance = length(target_x - unit.x, target_y - unit.y);
                 self.add_projectile(
                     unit.side,
                     unit.x,

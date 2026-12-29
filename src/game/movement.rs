@@ -59,7 +59,7 @@ fn movement_target(unit: &Unit, target_x: f64, target_y: f64) -> (f64, f64) {
 fn move_toward(unit: &mut Unit, x: f64, y: f64, dt: f64) -> bool {
     let dx = x - unit.x;
     let dy = y - unit.y;
-    let distance = dx.hypot(dy);
+    let distance = length(dx, dy);
     if distance < 0.001 || unit.speed <= 0.0 {
         return false;
     }
@@ -79,7 +79,7 @@ impl GameState {
         unit: &Unit,
         target_x: f64,
         target_y: f64,
-        target_id: u32,
+        target_id: EntityId,
     ) -> Option<(f64, f64)> {
         if unit.is_air {
             return None;
@@ -147,10 +147,10 @@ impl GameState {
             obstacle_y - perpendicular_y * clearance,
         );
 
-        let left_distance = (left.0 - unit.x).hypot(left.1 - unit.y)
-            + (target_x - left.0).hypot(target_y - left.1);
-        let right_distance = (right.0 - unit.x).hypot(right.1 - unit.y)
-            + (target_x - right.0).hypot(target_y - right.1);
+        let left_distance = length(left.0 - unit.x, left.1 - unit.y)
+            + length(target_x - left.0, target_y - left.1);
+        let right_distance = length(right.0 - unit.x, right.1 - unit.y)
+            + length(target_x - right.0, target_y - right.1);
 
         if (left_distance - right_distance).abs() < 0.01 {
             return Some(if unit.id % 2 == 0 { left } else { right });
@@ -166,14 +166,14 @@ impl GameState {
         mut x: f64,
         mut y: f64,
         dt: f64,
-        target_id: u32,
+        target_id: EntityId,
     ) -> bool {
         if let Some(slot) = unit.formation_slot {
             let dx = unit.x - x;
             let dy = unit.y - y;
-            let raw_distance = dx.hypot(dy);
+            let raw_distance = length(dx, dy);
             let distance = if raw_distance == 0.0 { 1.0 } else { raw_distance };
-            let offset = f64::from(slot) * (unit.radius + 3.0);
+            let offset = slot.sign() * (unit.radius + 3.0);
             let perpendicular_x = -dy / distance;
             let perpendicular_y = dx / distance;
             x += perpendicular_x * offset;

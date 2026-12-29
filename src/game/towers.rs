@@ -1,5 +1,6 @@
 //! Tower fire.
 
+use super::constants::length;
 use super::state::GameState;
 use super::types::*;
 
@@ -40,11 +41,13 @@ impl GameState {
             return;
         }
 
-        let Some(target_index) = self.find_tower_target(tower) else {
+        let Some(target_id) = self.find_tower_target(tower) else {
             return;
         };
-        let target = self.units[target_index];
-        let nearest_distance = (target.x - tower.x).hypot(target.y - tower.y) - target.radius;
+        let Some(target) = self.unit_by_id(target_id) else {
+            return;
+        };
+        let nearest_distance = length(target.x - tower.x, target.y - tower.y) - target.radius;
 
         tower.attack_cooldown = tower.attack_interval;
         self.add_projectile(
@@ -63,18 +66,18 @@ impl GameState {
     }
 
     /// Nearest living enemy unit within the tower's range (edge-to-centre).
-    fn find_tower_target(&self, tower: &Tower) -> Option<usize> {
+    fn find_tower_target(&self, tower: &Tower) -> Option<EntityId> {
         let mut nearest = None;
         let mut nearest_distance = tower.range;
 
-        for (index, unit) in self.units.iter().enumerate() {
+        for unit in self.units.iter() {
             if unit.side == tower.side || unit.hp <= 0.0 || unit.appearance_delay > 0.0 {
                 continue;
             }
-            let distance = (unit.x - tower.x).hypot(unit.y - tower.y) - unit.radius;
+            let distance = length(unit.x - tower.x, unit.y - tower.y) - unit.radius;
             if distance < nearest_distance {
                 nearest_distance = distance;
-                nearest = Some(index);
+                nearest = Some(unit.id);
             }
         }
 

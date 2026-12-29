@@ -3,6 +3,7 @@
 
 /// Offsets from the formation centre, in field units. `direction` flips rows
 /// so that a side's formation grows away from the river.
+#[must_use]
 pub fn formation_offsets(count: usize, collision_radius: f64, direction: f64) -> Vec<(f64, f64)> {
     if count == 0 {
         return Vec::new();
