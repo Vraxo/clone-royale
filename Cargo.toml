@@ -1,0 +1,29 @@
+[package]
+name = "riverhold"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Riverhold: a real-time card battler built with Bevy"
+publish = false
+
+[lib]
+name = "riverhold"
+path = "src/lib.rs"
+
+[[bin]]
+name = "riverhold"
+path = "src/main.rs"
+
+[features]
+default = ["app"]
+# Enables the Bevy front end. The game core builds and tests without it.
+app = ["dep:bevy"]
+
+[dependencies]
+bevy = { version = "0.16", optional = true }
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
