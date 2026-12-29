@@ -1,5 +1,6 @@
 //! Tower fire.
 
+use super::constants::length;
 use super::state::GameState;
 use super::types::*;
 
@@ -44,7 +45,7 @@ impl GameState {
             return;
         };
         let target = self.units[target_index];
-        let nearest_distance = (target.x - tower.x).hypot(target.y - tower.y) - target.radius;
+        let nearest_distance = length(target.x - tower.x, target.y - tower.y) - target.radius;
 
         tower.attack_cooldown = tower.attack_interval;
         self.add_projectile(
@@ -71,7 +72,7 @@ impl GameState {
             if unit.side == tower.side || unit.hp <= 0.0 || unit.appearance_delay > 0.0 {
                 continue;
             }
-            let distance = (unit.x - tower.x).hypot(unit.y - tower.y) - unit.radius;
+            let distance = length(unit.x - tower.x, unit.y - tower.y) - unit.radius;
             if distance < nearest_distance {
                 nearest_distance = distance;
                 nearest = Some(index);

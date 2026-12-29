@@ -1,5 +1,6 @@
 //! Instant spells. Projectile spells live in `projectiles.rs`.
 
+use super::constants::length;
 use super::state::GameState;
 use super::types::*;
 
@@ -21,7 +22,7 @@ impl GameState {
             if unit.side == side || unit.hp <= 0.0 || unit.appearance_delay > 0.0 {
                 continue;
             }
-            if (unit.x - x).hypot(unit.y - y) > radius + unit.radius {
+            if length(unit.x - x, unit.y - y) > radius + unit.radius {
                 continue;
             }
 
@@ -37,7 +38,7 @@ impl GameState {
             if tower.side == side || tower.hp <= 0.0 {
                 continue;
             }
-            if (tower.x - x).hypot(tower.y - y) > radius + tower.radius {
+            if length(tower.x - x, tower.y - y) > radius + tower.radius {
                 continue;
             }
 

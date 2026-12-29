@@ -27,7 +27,7 @@ fn best_enemy_cluster(enemies: &[Unit], radius: f64) -> Option<Cluster> {
     for candidate in enemies {
         let nearby: Vec<&Unit> = enemies
             .iter()
-            .filter(|unit| (unit.x - candidate.x).hypot(unit.y - candidate.y) <= radius)
+            .filter(|unit| length(unit.x - candidate.x, unit.y - candidate.y) <= radius)
             .collect();
 
         let better = match best {
@@ -216,7 +216,7 @@ impl GameState {
         if let Some(tank) = enemy_tank {
             let (tank_x, tank_y) = (tank.x, tank.y);
             let friendly_splash_nearby = own_troops.iter().any(|unit| {
-                unit.splash_radius > 0.0 && (unit.x - tank_x).hypot(unit.y - tank_y) < 180.0
+                unit.splash_radius > 0.0 && length(unit.x - tank_x, unit.y - tank_y) < 180.0
             });
             if !friendly_splash_nearby && has(CardId::BoneLegion) {
                 return Some(decision(CardId::BoneLegion, tank.lane));

@@ -1,5 +1,6 @@
 //! Target selection. Functions return indices into `units` / `towers` so callers can re-read live state.
 
+use super::constants::length;
 use super::state::GameState;
 use super::types::*;
 
@@ -30,7 +31,7 @@ impl GameState {
                 continue;
             }
 
-            let distance = (candidate.x - source.x).hypot(candidate.y - source.y);
+            let distance = length(candidate.x - source.x, candidate.y - source.y);
             let effective_distance = if include_target_radius {
                 distance - candidate.radius
             } else {
@@ -67,8 +68,8 @@ impl GameState {
                 let keep_tower = self.towers[keep_index];
                 let watchtower_tower = self.towers[watchtower_index];
                 let watchtower_distance =
-                    (watchtower_tower.x - source.x).hypot(watchtower_tower.y - source.y);
-                let keep_distance = (keep_tower.x - source.x).hypot(keep_tower.y - source.y);
+                    length(watchtower_tower.x - source.x, watchtower_tower.y - source.y);
+                let keep_distance = length(keep_tower.x - source.x, keep_tower.y - source.y);
                 Some(if keep_distance < watchtower_distance {
                     keep_index
                 } else {

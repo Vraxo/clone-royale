@@ -42,3 +42,10 @@ pub fn lane_for_x(x: f64) -> Lane {
         Lane::Right
     }
 }
+
+/// Euclidean length of `(dx, dy)`. Uses `sqrt`, which IEEE 754 rounds exactly, so
+/// results match on every platform. `f64::hypot` calls the platform libm and does not.
+#[inline]
+pub fn length(dx: f64, dy: f64) -> f64 {
+    (dx * dx + dy * dy).sqrt()
+}
