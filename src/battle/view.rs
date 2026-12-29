@@ -196,14 +196,14 @@ fn with_alpha(color: Rgba, alpha: f32) -> Rgba {
 
 fn unit_color(unit_type: UnitType) -> Rgba {
     match unit_type {
-        UnitType::Bulwark => [0.95, 0.75, 0.35, 1.0],
-        UnitType::Slinger => [0.85, 0.95, 0.55, 1.0],
-        UnitType::Hammerwright => [0.6, 0.85, 1.0, 1.0],
-        UnitType::Wyrmling => [0.95, 0.55, 0.95, 1.0],
-        UnitType::Boneling => [0.92, 0.92, 0.92, 1.0],
-        UnitType::Turret => [0.4, 0.4, 0.45, 1.0],
-        UnitType::Vanguard => [0.72, 0.78, 0.85, 1.0],
-        UnitType::Whirlblade => [1.0, 0.62, 0.35, 1.0],
+        UnitType::Giant => [0.95, 0.75, 0.35, 1.0],
+        UnitType::Archer => [0.85, 0.95, 0.55, 1.0],
+        UnitType::MiniPekka => [0.6, 0.85, 1.0, 1.0],
+        UnitType::BabyDragon => [0.95, 0.55, 0.95, 1.0],
+        UnitType::Skeleton => [0.92, 0.92, 0.92, 1.0],
+        UnitType::Cannon => [0.4, 0.4, 0.45, 1.0],
+        UnitType::Knight => [0.72, 0.78, 0.85, 1.0],
+        UnitType::Valkyrie => [1.0, 0.62, 0.35, 1.0],
     }
 }
 
@@ -218,7 +218,7 @@ fn effect_color(style: EffectStyle) -> Rgba {
         EffectStyle::Blaze => [1.0, 0.45, 0.1, 1.0],
         EffectStyle::Darts => [0.9, 0.9, 0.5, 1.0],
         EffectStyle::Deployment => [0.6, 1.0, 0.8, 1.0],
-        EffectStyle::Jolt => [0.7, 0.9, 1.0, 1.0],
+        EffectStyle::Zap => [0.7, 0.9, 1.0, 1.0],
         EffectStyle::Death => [0.2, 0.2, 0.2, 1.0],
     }
 }
@@ -278,8 +278,8 @@ fn draw_projectile(painter: &mut Painter<'_, '_>, projectile: &Projectile) {
 
     let (color, size) = match projectile.source {
         ProjectileSource::Unit(unit_type) => (unit_color(unit_type), 4.0),
-        ProjectileSource::Spell(CardId::BlazeOrb) => ([1.0, 0.5, 0.15, 1.0], 8.0),
-        ProjectileSource::Spell(CardId::RainOfDarts) => ([0.95, 0.9, 0.5, 1.0], 8.0),
+        ProjectileSource::Spell(CardId::Fireball) => ([1.0, 0.5, 0.15, 1.0], 8.0),
+        ProjectileSource::Spell(CardId::Arrows) => ([0.95, 0.9, 0.5, 1.0], 8.0),
         ProjectileSource::Spell(_) => ([0.8, 0.9, 1.0, 1.0], 8.0),
         ProjectileSource::Tower(_) => ([1.0, 1.0, 1.0, 1.0], 4.5),
     };
