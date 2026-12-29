@@ -27,6 +27,8 @@ pub const DOUBLE_ENERGY_AT: f64 = 120.0;
 pub const OVERTIME_TRIPLE_ENERGY_AT: f64 = 60.0;
 pub const TIEBREAKER_DAMAGE_PER_SECOND: f64 = 1200.0;
 
+#[must_use]
+
 pub fn lane_x(lane: Lane) -> f64 {
     match lane {
         Lane::Left => LANE_LEFT_X,
@@ -35,6 +37,7 @@ pub fn lane_x(lane: Lane) -> f64 {
 }
 
 /// Lane a unit belongs to, from its horizontal position (bot rule).
+#[must_use]
 pub fn lane_for_x(x: f64) -> Lane {
     if x < FIELD_WIDTH / 2.0 {
         Lane::Left

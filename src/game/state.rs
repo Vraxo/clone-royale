@@ -4,7 +4,7 @@ use super::cards::STARTER_DECK;
 use super::constants::*;
 use super::types::*;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct GameState {
     pub time: f64,
     pub phase: MatchPhase,
@@ -95,8 +95,8 @@ impl GameState {
         });
     }
 
-    pub fn alloc_id(&mut self) -> u32 {
-        let id = self.next_id;
+    pub fn alloc_id(&mut self) -> EntityId {
+        let id = EntityId(self.next_id);
         self.next_id += 1;
         id
     }
@@ -120,6 +120,7 @@ impl GameState {
     }
 
     /// Enemy watchtower towers destroyed by `side` (its banners).
+    #[must_use]
     pub fn banner_count(&self, side: Side) -> u32 {
         self.towers
             .iter()
@@ -159,7 +160,7 @@ impl GameState {
 
     /// Applies damage to a unit or tower by id, with hit and death feedback.
     /// Units may go below zero; towers clamp at zero, as the rules require.
-    pub fn damage_target(&mut self, target_id: u32, damage: f64) {
+    pub fn damage_target(&mut self, target_id: EntityId, damage: f64) {
         if let Some(index) = self.units.iter().position(|unit| unit.id == target_id) {
             let unit = self.units[index];
             let was_alive = unit.hp > 0.0;

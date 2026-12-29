@@ -79,7 +79,7 @@ impl GameState {
         unit: &Unit,
         target_x: f64,
         target_y: f64,
-        target_id: u32,
+        target_id: EntityId,
     ) -> Option<(f64, f64)> {
         if unit.is_air {
             return None;
@@ -166,14 +166,14 @@ impl GameState {
         mut x: f64,
         mut y: f64,
         dt: f64,
-        target_id: u32,
+        target_id: EntityId,
     ) -> bool {
         if let Some(slot) = unit.formation_slot {
             let dx = unit.x - x;
             let dy = unit.y - y;
             let raw_distance = length(dx, dy);
             let distance = if raw_distance == 0.0 { 1.0 } else { raw_distance };
-            let offset = f64::from(slot) * (unit.radius + 3.0);
+            let offset = slot.sign() * (unit.radius + 3.0);
             let perpendicular_x = -dy / distance;
             let perpendicular_y = dx / distance;
             x += perpendicular_x * offset;

@@ -12,7 +12,7 @@ impl GameState {
         side: Side,
         x: f64,
         y: f64,
-        target_id: Option<u32>,
+        target_id: Option<EntityId>,
         target_x: f64,
         target_y: f64,
         damage: f64,

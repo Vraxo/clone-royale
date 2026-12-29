@@ -14,6 +14,7 @@ impl GameState {
     ///   `lane` (then the enemy keep) and to a default y near the enemy side.
     /// * Units spawn at `placement` when given, otherwise at the lane centre.
     #[allow(clippy::too_many_arguments)]
+    #[must_use]
     pub fn play_card(
         &mut self,
         side: Side,
@@ -22,12 +23,15 @@ impl GameState {
         target_x: Option<f64>,
         target_y: Option<f64>,
         placement: Option<(f64, f64)>,
-    ) -> bool {
+    ) -> Result<(), PlayError> {
         let card = card_def(card_id);
         {
             let runtime = self.side(side);
-            if !runtime.hand.contains(&card_id) || runtime.energy < (card.cost as f64) {
-                return false;
+            if !runtime.hand.contains(&card_id) {
+                return Err(PlayError::NotInHand);
+            }
+            if runtime.energy < (card.cost as f64) {
+                return Err(PlayError::Unaffordable);
             }
         }
         self.side_mut(side).energy -= card.cost as f64;
@@ -81,7 +85,7 @@ impl GameState {
             CardKind::Building(unit) => self.spawn_card(side, &card, unit, true, lane, placement),
         }
 
-        true
+        Ok(())
     }
 
     /// Moves the played card to the back of the queue and draws the next one.
@@ -138,7 +142,7 @@ impl GameState {
             let id = self.alloc_id();
             let attack_cooldown = 0.25 + self.next_random() * 0.35;
             let formation_slot = if !is_building && unit.paired_formation && count == 2 {
-                Some(if index == 0 { -1 } else { 1 })
+                Some(if index == 0 { PairSlot::First } else { PairSlot::Second })
             } else {
                 None
             };

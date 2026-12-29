@@ -20,6 +20,7 @@ impl DeploymentZone {
 }
 
 /// Snaps a point to the centre of its 30×30 arena tile, clamped to the field.
+#[must_use]
 pub fn snap_to_arena_tile(x: f64, y: f64) -> (f64, f64) {
     let half = ARENA_TILE_SIZE / 2.0;
     let snapped_x = ((x / ARENA_TILE_SIZE).floor() * ARENA_TILE_SIZE + half)
@@ -33,6 +34,7 @@ pub fn snap_to_arena_tile(x: f64, y: f64) -> (f64, f64) {
 
 impl GameState {
     /// Own-half deployment zones, plus a pocket per lane whose enemy watchtower has fallen.
+    #[must_use]
     pub fn ground_deployment_zones(&self, side: Side, radius: f64) -> Vec<DeploymentZone> {
         let min_x = radius + 12.0;
         let max_x = FIELD_WIDTH - radius - 12.0;
@@ -89,6 +91,7 @@ impl GameState {
     }
 
     /// Whether `card_id` can be played by `side` at `(x, y)` right now.
+    #[must_use]
     pub fn can_place_card(&self, side: Side, card_id: CardId, x: f64, y: f64) -> bool {
         let card = card_def(card_id);
         let runtime = self.side(side);

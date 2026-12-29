@@ -7,6 +7,7 @@ use super::types::*;
 impl GameState {
     /// Nearest living enemy unit within `detection_range` (centre-to-centre, or
     /// edge-to-centre when `include_target_radius`). Skips units still spawning.
+    #[must_use]
     pub fn find_enemy_unit(
         &self,
         source: &Unit,
@@ -48,6 +49,7 @@ impl GameState {
 
     /// The enemy tower a unit marches on when no unit is in range: its lane's
     /// watchtower, or the keep when that watchtower is gone (or the nearer of the two).
+    #[must_use]
     pub fn find_enemy_tower(&self, source: &Unit) -> Option<usize> {
         let enemy = source.side.other();
         let watchtower = self.towers.iter().position(|tower| {

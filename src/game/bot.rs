@@ -85,6 +85,7 @@ impl GameState {
     }
 
     /// Picks the bot's next card, or `None` when nothing affordable is worth playing.
+    #[must_use]
     pub fn choose_bot_action(&self, side: Side) -> Option<BotDecision> {
         let own = self.side(side);
         let enemy_side = side.other();

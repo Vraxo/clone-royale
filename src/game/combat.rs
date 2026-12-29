@@ -7,7 +7,7 @@ use super::types::*;
 
 /// A melee hit that lands after all units have acted this tick.
 struct PendingMelee {
-    target_id: u32,
+    target_id: EntityId,
     damage: f64,
     side: Side,
     x: f64,
@@ -130,7 +130,7 @@ impl GameState {
     fn attack_unit(
         &mut self,
         unit: &mut Unit,
-        target_id: u32,
+        target_id: EntityId,
         target_x: f64,
         target_y: f64,
         pending: &mut Vec<PendingMelee>,
