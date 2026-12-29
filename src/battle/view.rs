@@ -2,7 +2,8 @@ use std::collections::HashMap;
 
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
-use bevy::sprite::{ColorMaterial, Mesh2d, MeshMaterial2d};
+use bevy::render::mesh::Mesh2d;
+use bevy::sprite::{ColorMaterial, MeshMaterial2d};
 use bevy::window::PrimaryWindow;
 
 use super::input::pointer_field_point;

@@ -144,7 +144,7 @@ impl GameState {
             + length(target_x - right.0, target_y - right.1);
 
         if (left_distance - right_distance).abs() < 0.01 {
-            return Some(if unit.id % 2 == 0 { left } else { right });
+            return Some(if unit.id.0 % 2 == 0 { left } else { right });
         }
         Some(if left_distance < right_distance { left } else { right })
     }

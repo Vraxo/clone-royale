@@ -42,9 +42,9 @@ pub enum CardId {
     Hammerwright,
     Wyrmling,
     BoneLegion,
-    Turret,
-    Blaze,
-    Darts,
+    SentryTurret,
+    BlazeOrb,
+    RainOfDarts,
     Vanguard,
     Jolt,
     Whirlblade,
@@ -214,7 +214,7 @@ pub struct SideState {
     pub cards_played: u32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
 pub struct EntityId(pub u32);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
