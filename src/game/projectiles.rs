@@ -1,11 +1,8 @@
-//! Projectiles and their impacts.
-
 use super::constants::length;
 use super::state::GameState;
 use super::types::*;
 
 impl GameState {
-    /// Launches a projectile. Durations are clamped to at least 0.12 s.
     #[allow(clippy::too_many_arguments)]
     pub fn add_projectile(
         &mut self,
@@ -39,7 +36,6 @@ impl GameState {
         });
     }
 
-    /// Advances projectiles and resolves any that have landed.
     pub fn update_projectiles(&mut self, dt: f64) {
         for index in (0..self.projectiles.len()).rev() {
             self.projectiles[index].age += dt;
@@ -62,7 +58,6 @@ impl GameState {
         }
     }
 
-    /// Area damage: units take full damage, towers take the spell's tower multiplier.
     fn apply_splash(&mut self, projectile: &Projectile, x: f64, y: f64) {
         for index in 0..self.units.len() {
             let unit = self.units[index];

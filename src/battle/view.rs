@@ -1,7 +1,3 @@
-//! Field rendering. Each frame the battlefield is redrawn from `GameState`:
-//! the view owns visual resources and transforms, and never decides outcomes.
-//! Shapes use shared unit meshes scaled per entity, and materials are cached per colour.
-
 use std::collections::HashMap;
 
 use bevy::ecs::system::SystemParam;
@@ -40,14 +36,12 @@ const STUNNED: Rgba = [1.0, 0.95, 0.35, 1.0];
 const PREVIEW_OK: Rgba = [0.3, 1.0, 0.4, 0.35];
 const PREVIEW_BAD: Rgba = [1.0, 0.3, 0.3, 0.35];
 
-/// Shared unit circle and unit square; entities scale these to their size.
 #[derive(Resource)]
 pub struct ShapeMeshes {
     circle: Handle<Mesh>,
     square: Handle<Mesh>,
 }
 
-/// One material per distinct colour, reused across frames.
 #[derive(Resource, Default)]
 pub struct ColorCache {
     materials: HashMap<[u8; 4], Handle<ColorMaterial>>,
@@ -65,7 +59,6 @@ impl ColorCache {
     }
 }
 
-/// Marks entities that are rebuilt every frame.
 #[derive(Component)]
 pub struct Visual;
 
@@ -95,14 +88,12 @@ impl Painter<'_, '_> {
         ));
     }
 
-    /// Filled circle at field coordinates.
     fn circle(&mut self, x: f64, y: f64, radius: f64, z: f32, color: Rgba) {
         let mesh = self.shapes.circle.clone();
         let size = radius.max(0.5) as f32;
         self.spawn_shape(mesh, field_to_world(x, y), Vec2::splat(size), z, color);
     }
 
-    /// Filled rectangle centred on field coordinates.
     fn rect(&mut self, x: f64, y: f64, width: f64, height: f64, z: f32, color: Rgba) {
         let mesh = self.shapes.square.clone();
         self.spawn_shape(
@@ -307,8 +298,6 @@ fn draw_effect(painter: &mut Painter<'_, '_>, effect: &Effect) {
     );
 }
 
-/// Ghost of the card under the cursor, snapped to the arena grid and tinted by legality.
-/// Uses the same formation layout as the simulation's spawns.
 fn draw_placement_preview(
     painter: &mut Painter<'_, '_>,
     battle: &Battle,

@@ -1,9 +1,5 @@
-//! Declarative card and unit data.
-//! Gameplay numbers only; presentation keys off `CardId` / `UnitType`.
-
 use super::types::{CardId, UnitAttack, UnitType};
 
-/// Stats for a troop or building. Buildings set `CardKind::Building`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct UnitStats {
     pub unit_type: UnitType,
@@ -12,7 +8,6 @@ pub struct UnitStats {
     pub mass: f64,
     pub speed: f64,
     pub is_air: bool,
-    /// TwinSlingers pair up when deployed as a pair.
     pub paired_formation: bool,
     pub damage: f64,
     pub range: f64,
@@ -29,7 +24,6 @@ pub struct SpellStats {
     pub damage: f64,
     pub radius: f64,
     pub tower_damage_multiplier: f64,
-    /// Spells with a projectile land after this many seconds; jolts resolve instantly.
     pub projectile_duration: Option<f64>,
     pub stun_duration: Option<f64>,
 }
@@ -47,7 +41,6 @@ pub struct CardDef {
     pub name: &'static str,
     pub cost: u32,
     pub deploy_time: f64,
-    /// Units spawned per play (1 for spells and most cards).
     pub count: usize,
     pub kind: CardKind,
 }

@@ -1,6 +1,3 @@
-//! Card plays: hand cycling, spell casting and unit spawning.
-//! Entry points: `play_card`, `spawn_card`, `rotate_card`.
-
 use super::cards::{card_def, CardDef, CardKind, UnitStats};
 use super::constants::*;
 use super::formation::formation_offsets;
@@ -8,11 +5,6 @@ use super::state::GameState;
 use super::types::*;
 
 impl GameState {
-    /// Plays `card_id` for `side`. Returns `false` if it is not in hand or unaffordable.
-    ///
-    /// * Spells use `target_x` / `target_y`, falling back to the enemy tower in
-    ///   `lane` (then the enemy keep) and to a default y near the enemy side.
-    /// * Units spawn at `placement` when given, otherwise at the lane centre.
     #[allow(clippy::too_many_arguments)]
     #[must_use]
     pub fn play_card(
@@ -88,7 +80,6 @@ impl GameState {
         Ok(())
     }
 
-    /// Moves the played card to the back of the queue and draws the next one.
     fn rotate_card(&mut self, side: Side, card_id: CardId) {
         let runtime = self.side_mut(side);
         let Some(index) = runtime.hand.iter().position(|card| *card == card_id) else {

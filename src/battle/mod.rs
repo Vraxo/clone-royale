@@ -17,17 +17,14 @@ use crate::game::{
 };
 
 pub const WINDOW_WIDTH: f32 = FIELD_WIDTH as f32;
-/// The field fills the top `FIELD_HEIGHT` pixels; the bottom strip holds the hand.
 pub const WINDOW_HEIGHT: f32 = FIELD_HEIGHT as f32 + HAND_PANEL_HEIGHT;
 pub const HAND_PANEL_HEIGHT: f32 = 160.0;
-/// Camera offset that lines the field up with the window's top area.
 pub const CAMERA_Y: f32 = -HAND_PANEL_HEIGHT / 2.0;
 
 const MAX_FRAME_SECONDS: f64 = 0.1;
 const SPEEDS: [f64; 5] = [0.5, 1.0, 2.0, 4.0, 8.0];
 const DEFAULT_MESSAGE: &str = "Choose a card, then deploy on your side.";
 
-/// Session state for one battle. The core `GameState` is the source of truth.
 #[derive(Resource)]
 pub struct Battle {
     pub game: GameState,
@@ -78,7 +75,6 @@ impl Battle {
         self.game.side(Side::Blue).hand.get(slot).copied()
     }
 
-    /// Fixed-step simulation driven by real frame time, scaled by the speed setting.
     pub fn advance(&mut self, elapsed_seconds: f64) {
         if !self.is_live() {
             return;
@@ -94,7 +90,6 @@ impl Battle {
         }
     }
 
-    /// Selecting a card toggles it; unaffordable cards are refused.
     pub fn select_card(&mut self, card_id: CardId) {
         if self.paused || self.game.game_over {
             return;
@@ -123,7 +118,6 @@ impl Battle {
         self.message = DEFAULT_MESSAGE.to_string();
     }
 
-    /// Attempts to play the selected card at a field point, snapped to the arena grid.
     pub fn deploy_at(&mut self, x: f64, y: f64) {
         if self.paused || self.game.game_over {
             return;
@@ -144,7 +138,6 @@ impl Battle {
             return;
         }
 
-        // The lane follows the half of the arena the point lies in.
         let lane = lane_for_x(point_x);
         if let Err(error) = self.game.play_card(
             Side::Blue,
@@ -166,7 +159,6 @@ impl Battle {
     }
 }
 
-/// Seed from the wall clock, so each battle is different.
 pub fn seed_from_clock() -> u32 {
     use std::time::{SystemTime, UNIX_EPOCH};
     SystemTime::now()
@@ -184,8 +176,6 @@ fn setup_camera(mut commands: Commands) {
     commands.spawn((Camera2d, Transform::from_xyz(0.0, CAMERA_Y, 0.0)));
 }
 
-/// Maps field coordinates (origin top-left, blue at the bottom) to world space
-/// (origin at the field centre, y up).
 pub fn field_to_world(x: f64, y: f64) -> Vec2 {
     Vec2::new(
         (x - FIELD_WIDTH / 2.0) as f32,

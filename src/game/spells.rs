@@ -1,11 +1,8 @@
-//! Instant spells. Projectile spells live in `projectiles.rs`.
-
 use super::constants::length;
 use super::state::GameState;
 use super::types::*;
 
 impl GameState {
-    /// Jolt: instantly damages and stuns enemies in range, then leaves a visual effect.
     #[allow(clippy::too_many_arguments)]
     pub fn resolve_jolt(
         &mut self,

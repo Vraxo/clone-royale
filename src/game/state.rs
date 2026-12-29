@@ -1,5 +1,3 @@
-//! Match state and shared helpers.
-
 use super::cards::STARTER_DECK;
 use super::constants::*;
 use super::types::*;
@@ -8,7 +6,6 @@ use super::types::*;
 pub struct GameState {
     pub time: f64,
     pub phase: MatchPhase,
-    /// Banners each side held when overtime began, indexed by [`Side::index`].
     pub overtime_start_banners: Option<[u32; 2]>,
     pub game_over: bool,
     pub winner: Option<Outcome>,
@@ -34,7 +31,6 @@ impl SideState {
 }
 
 impl GameState {
-    /// Creates a fresh match. `seed == 0` is mapped to `1`, as the rules require.
     pub fn new(seed: u32) -> Self {
         let mut state = GameState {
             time: 0.0,
@@ -95,13 +91,11 @@ impl GameState {
         });
     }
 
-    /// Current copy of the unit with this id, if it is still in the match.
     #[must_use]
     pub fn unit_by_id(&self, id: EntityId) -> Option<Unit> {
         self.units.iter().find(|unit| unit.id == id).copied()
     }
 
-    /// Current copy of the tower with this id, if it is still in the match.
     #[must_use]
     pub fn tower_by_id(&self, id: EntityId) -> Option<Tower> {
         self.towers.iter().find(|tower| tower.id == id).copied()
@@ -131,7 +125,6 @@ impl GameState {
         &mut self.sides[side.index()]
     }
 
-    /// Enemy watchtower towers destroyed by `side` (its banners).
     #[must_use]
     pub fn banner_count(&self, side: Side) -> u32 {
         self.towers
@@ -162,7 +155,6 @@ impl GameState {
         });
     }
 
-    /// Ages visual effects and drops the ones that have finished.
     pub fn update_effects(&mut self, dt: f64) {
         for effect in self.effects.iter_mut() {
             effect.age += dt;
@@ -170,8 +162,6 @@ impl GameState {
         self.effects.retain(|effect| effect.age < effect.lifetime);
     }
 
-    /// Applies damage to a unit or tower by id, with hit and death feedback.
-    /// Units may go below zero; towers clamp at zero, as the rules require.
     pub fn damage_target(&mut self, target_id: EntityId, damage: f64) {
         if let Some(index) = self.units.iter().position(|unit| unit.id == target_id) {
             let unit = self.units[index];

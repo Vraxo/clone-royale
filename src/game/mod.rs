@@ -1,8 +1,6 @@
 //! Deterministic game core for Riverhold.
 //!
 //! Everything here is pure Rust: no rendering, audio, input or engine types.
-//! Hosts advance the match with [`GameState::step_game`] at the fixed
-//! [`SIMULATION_STEP`] interval.
 
 pub mod bot;
 pub mod cards;

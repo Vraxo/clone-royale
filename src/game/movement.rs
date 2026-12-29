@@ -1,11 +1,7 @@
-//! Ground and air movement. River crossings funnel through lane bridges, and
-//! ground units detour around buildings and towers.
-
 use super::constants::*;
 use super::state::GameState;
 use super::types::*;
 
-/// -1 above the river (red side), 1 below it (blue side), 0 on the river.
 fn river_bank(y: f64) -> i8 {
     if y < RIVER_TOP {
         -1
@@ -20,7 +16,6 @@ fn clamp(value: f64, minimum: f64, maximum: f64) -> f64 {
     value.min(maximum).max(minimum)
 }
 
-/// The point a ground unit should head for so it crosses the river via its bridge.
 fn movement_target(unit: &Unit, target_x: f64, target_y: f64) -> (f64, f64) {
     if unit.is_air {
         return (target_x, target_y);
@@ -55,7 +50,6 @@ fn movement_target(unit: &Unit, target_x: f64, target_y: f64) -> (f64, f64) {
     (bridge_x, edge_y)
 }
 
-/// Steps `unit` toward `(x, y)` by at most `speed * dt`. Returns `true` if it moved.
 fn move_toward(unit: &mut Unit, x: f64, y: f64, dt: f64) -> bool {
     let dx = x - unit.x;
     let dy = y - unit.y;
@@ -72,8 +66,6 @@ fn move_toward(unit: &mut Unit, x: f64, y: f64, dt: f64) -> bool {
 }
 
 impl GameState {
-    /// If a building or tower sits across the straight path to `(target_x, target_y)`,
-    /// returns a waypoint that routes around the nearest such obstacle.
     fn find_obstacle_waypoint(
         &self,
         unit: &Unit,
@@ -92,7 +84,6 @@ impl GameState {
             return None;
         }
 
-        // (x, y, radius) of every obstacle that could block this path.
         let mut obstacles: Vec<(f64, f64, f64)> = Vec::new();
         for candidate in &self.units {
             if candidate.id != target_id
@@ -158,8 +149,6 @@ impl GameState {
         Some(if left_distance < right_distance { left } else { right })
     }
 
-    /// Moves `unit` toward `(x, y)` for one tick. TwinSlingers in a pair offset sideways
-    /// so they don't stack. Returns `true` if the unit moved.
     pub fn move_unit_toward_target(
         &self,
         unit: &mut Unit,
@@ -188,7 +177,6 @@ impl GameState {
     }
 }
 
-/// Keeps ground units inside their bridge's width while they cross the river.
 pub fn keep_ground_units_on_bridges(units: &mut [Unit]) {
     for unit in units.iter_mut() {
         if unit.is_building

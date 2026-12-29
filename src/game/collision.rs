@@ -1,5 +1,3 @@
-//! Body separation between units and between units and towers.
-
 use super::constants::*;
 use super::state::GameState;
 use super::types::*;
@@ -8,8 +6,6 @@ fn clamp(value: f64, minimum: f64, maximum: f64) -> f64 {
     value.min(maximum).max(minimum)
 }
 
-/// Pushes two overlapping bodies apart. Mass decides who yields when both can
-/// move; deploying units never shove others, and buildings never move.
 fn resolve_pair(first: &mut Unit, second: &mut Unit) {
     if second.hp <= 0.0 || second.appearance_delay > 0.0 {
         return;
@@ -107,7 +103,6 @@ fn separate_units(units: &mut [Unit]) {
     }
 }
 
-/// Pushes troops out of towers. Buildings are never displaced.
 fn separate_units_from_towers(units: &mut [Unit], towers: &[Tower]) {
     for _iteration in 0..2 {
         for unit in units.iter_mut() {

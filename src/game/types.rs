@@ -1,5 +1,3 @@
-//! Plain data shared by the simulation. 
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Side {
     Blue,
@@ -23,7 +21,6 @@ impl Side {
         }
     }
 
-    /// Direction the side's troops face and formations fan out in.
     pub fn direction(self) -> f64 {
         match self {
             Side::Blue => -1.0,
@@ -97,7 +94,6 @@ pub struct Lifetime {
     pub elapsed: f64,
 }
 
-/// A troop or building on the field.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Unit {
     pub id: EntityId,
@@ -117,10 +113,8 @@ pub struct Unit {
     pub radius: f64,
     pub mass: f64,
 
-    /// Zero for buildings.
     pub speed: f64,
     pub is_air: bool,
-    /// Which of the two members of a paired formation this unit is.
     pub formation_slot: Option<PairSlot>,
 
     pub damage: f64,
@@ -135,9 +129,7 @@ pub struct Unit {
 
     pub lifetime: Option<Lifetime>,
 
-    /// Time left before the unit becomes targetable (spawn animation).
     pub appearance_delay: f64,
-    /// Time left in the deploy animation; the unit cannot act while > 0.
     pub deploy_remaining: f64,
 
     pub stun_remaining: f64,
@@ -148,7 +140,6 @@ pub struct Tower {
     pub id: EntityId,
     pub side: Side,
     pub kind: TowerKind,
-    /// `None` for the keep tower, which sits at the lane centre.
     pub lane: Option<Lane>,
     pub x: f64,
     pub y: f64,
@@ -186,7 +177,6 @@ pub struct Projectile {
     pub tower_damage_multiplier: f64,
 }
 
-/// Short-lived visual feedback. Presentation reads these; they never affect rules.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum EffectStyle {
     Hit,
@@ -224,12 +214,9 @@ pub struct SideState {
     pub cards_played: u32,
 }
 
-/// Identifies a unit, tower, projectile or effect. Ids come from one allocator,
-/// so an id is unique within a match and cannot be confused with a plain number.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct EntityId(pub u32);
 
-/// The two members of a paired formation (for example, twin slingers).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum PairSlot {
     First,
@@ -237,7 +224,6 @@ pub enum PairSlot {
 }
 
 impl PairSlot {
-    /// Side of the pair's centre line: -1 for the first member, 1 for the second.
     pub fn sign(self) -> f64 {
         match self {
             PairSlot::First => -1.0,
@@ -246,11 +232,8 @@ impl PairSlot {
     }
 }
 
-/// Why a card could not be played. Returned by `GameState::play_card`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum PlayError {
-    /// The card is not in the side's hand.
     NotInHand,
-    /// The side does not have enough energy for the card.
     Unaffordable,
 }

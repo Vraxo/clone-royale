@@ -1,5 +1,3 @@
-//! Screen-space interface: hand, energy, timer, banners, controls and the result banner.
-
 use bevy::prelude::*;
 
 use super::{Battle, HAND_PANEL_HEIGHT};
@@ -29,7 +27,6 @@ pub struct ControlButton(pub Control);
 #[derive(Component)]
 pub struct EnergyFill;
 
-/// Identifies which piece of text a `Text` entity shows, so one query can update them all.
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HudText {
     Timer,
@@ -62,7 +59,6 @@ fn absolute(left: Val, top: Val) -> Node {
 }
 
 pub fn spawn_hud(mut commands: Commands) {
-    // Bottom panel that holds the hand and energy bar.
     commands.spawn((
         Node {
             position_type: PositionType::Absolute,
@@ -75,7 +71,6 @@ pub fn spawn_hud(mut commands: Commands) {
         BackgroundColor(PANEL_COLOR),
     ));
 
-    // Energy bar with a fill and a label.
     commands
         .spawn((
             Node {
@@ -108,7 +103,6 @@ pub fn spawn_hud(mut commands: Commands) {
             ));
         });
 
-    // Four-card hand. Key 1-4 and clicks both select.
     for slot in 0..4 {
         commands
             .spawn((
@@ -138,14 +132,12 @@ pub fn spawn_hud(mut commands: Commands) {
             });
     }
 
-    // Top-left: timer and phase.
     commands.spawn((
         absolute(Val::Px(12.0), Val::Px(10.0)),
         text_bundle("", 20.0, TEXT_COLOR),
         HudText::Timer,
     ));
 
-    // Top-right: banners.
     commands.spawn((
         Node {
             position_type: PositionType::Absolute,
@@ -162,7 +154,6 @@ pub fn spawn_hud(mut commands: Commands) {
         HudText::Banners,
     ));
 
-    // Control buttons under the timer.
     let controls = [
         (Control::Pause, 12.0, 96.0),
         (Control::Speed, 116.0, 96.0),
@@ -193,14 +184,12 @@ pub fn spawn_hud(mut commands: Commands) {
             });
     }
 
-    // Status line under the controls.
     commands.spawn((
         absolute(Val::Px(12.0), Val::Px(84.0)),
         text_bundle("", 15.0, TEXT_COLOR),
         HudText::Message,
     ));
 
-    // Result banner in the middle of the arena.
     commands.spawn((
         Node {
             position_type: PositionType::Absolute,

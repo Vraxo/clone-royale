@@ -1,12 +1,8 @@
-//! Tower fire.
-
 use super::constants::length;
 use super::state::GameState;
 use super::types::*;
 
 impl GameState {
-    /// Watchtowers fire from the start. A keep stays dormant until one of its
-    /// watchtowers falls or it is struck.
     pub fn update_towers(&mut self, dt: f64) {
         for index in 0..self.towers.len() {
             let mut tower = self.towers[index];
@@ -65,7 +61,6 @@ impl GameState {
         );
     }
 
-    /// Nearest living enemy unit within the tower's range (edge-to-centre).
     fn find_tower_target(&self, tower: &Tower) -> Option<EntityId> {
         let mut nearest = None;
         let mut nearest_distance = tower.range;
