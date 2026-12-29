@@ -95,6 +95,18 @@ impl GameState {
         });
     }
 
+    /// Current copy of the unit with this id, if it is still in the match.
+    #[must_use]
+    pub fn unit_by_id(&self, id: EntityId) -> Option<Unit> {
+        self.units.iter().find(|unit| unit.id == id).copied()
+    }
+
+    /// Current copy of the tower with this id, if it is still in the match.
+    #[must_use]
+    pub fn tower_by_id(&self, id: EntityId) -> Option<Tower> {
+        self.towers.iter().find(|tower| tower.id == id).copied()
+    }
+
     pub fn alloc_id(&mut self) -> EntityId {
         let id = EntityId(self.next_id);
         self.next_id += 1;

@@ -88,19 +88,22 @@ impl GameState {
         }
 
         if unit.is_building {
-            if let Some(target_index) = self.find_enemy_unit(unit, unit.range, false, true) {
-                let target = self.units[target_index];
-                if unit.attack_cooldown <= 0.0 {
-                    self.attack_unit(unit, target.id, target.x, target.y, pending);
+            if let Some(target_id) = self.find_enemy_unit(unit, unit.range, false, true) {
+                if let Some(target) = self.unit_by_id(target_id) {
+                    if unit.attack_cooldown <= 0.0 {
+                        self.attack_unit(unit, target.id, target.x, target.y, pending);
+                    }
                 }
             }
             return;
         }
 
         let detection_range = (unit.range + 65.0).max(105.0);
-        let enemy_index = self.find_enemy_unit(unit, detection_range, unit.targets_buildings_only, false);
-        if let Some(enemy_index) = enemy_index {
-            let enemy = self.units[enemy_index];
+        let enemy_id = self.find_enemy_unit(unit, detection_range, unit.targets_buildings_only, false);
+        if let Some(enemy_id) = enemy_id {
+            let Some(enemy) = self.unit_by_id(enemy_id) else {
+                return;
+            };
             let distance = length(enemy.x - unit.x, enemy.y - unit.y);
             if distance <= unit.range + enemy.radius {
                 if unit.attack_cooldown <= 0.0 {
@@ -112,10 +115,12 @@ impl GameState {
             return;
         }
 
-        let Some(tower_index) = self.find_enemy_tower(unit) else {
+        let Some(tower_id) = self.find_enemy_tower(unit) else {
             return;
         };
-        let tower = self.towers[tower_index];
+        let Some(tower) = self.tower_by_id(tower_id) else {
+            return;
+        };
         let tower_distance = length(tower.x - unit.x, tower.y - unit.y);
         if tower_distance <= unit.range + tower.radius {
             if unit.attack_cooldown <= 0.0 {
