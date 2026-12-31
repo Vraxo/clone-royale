@@ -70,7 +70,7 @@ pub struct BattleSession {
 
 /// Blue's hand and draw pile come from the player's deck. Red keeps the starter deck.
 fn apply_player_deck(game: &mut GameState, deck: &[CardId]) {
-    let split = 4.min(deck.len());
+    let split = 4usize.min(deck.len());
     game.side_mut(Side::Blue).hand = deck[..split].to_vec();
     game.side_mut(Side::Blue).draw_pile = deck[split..].to_vec();
 }

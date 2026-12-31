@@ -33,6 +33,7 @@ pub use bot::{choose_bot_action, BotDecision};
 pub use cards::{card_def, CardDef, CardKind, SpellEffect, UnitDef, STARTER_DECK};
 pub use constants::*;
 pub use deployment::{play_card, Play};
+pub use formation::{formation_offsets, FormationOffset};
 pub use history::GameHistory;
 pub use placement::{can_place_card, ground_deployment_zones, DeploymentZone};
 pub use replay::{BattleReplay, ReplayAction, ReplayMode, ReplayPlayer, ReplayRecorder};

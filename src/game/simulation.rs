@@ -7,7 +7,7 @@ use super::constants::{
     FIELD_HEIGHT, KING_TOWER_HP, KING_TOWER_Y, KING_X, LANE_LEFT_X, LANE_RIGHT_X,
     MAX_ELIXIR, OVERTIME_SECONDS, OVERTIME_TRIPLE_ELIXIR_STARTS_AT, DOUBLE_ELIXIR_STARTS_AT,
     ELIXIR_SECONDS_PER_POINT, PRINCESS_TOWER_HP, PRINCESS_TOWER_Y, REGULATION_SECONDS,
-    SIMULATION_STEP, TIEBREAKER_DAMAGE_PER_SECOND,
+    TIEBREAKER_DAMAGE_PER_SECOND,
 };
 use super::deployment::{play_card, Play};
 use super::projectiles::{update_effects, update_projectiles};
@@ -281,16 +281,17 @@ pub fn step_game(state: &mut GameState, dt: f64, bot_side: Option<Side>, disable
     state.simulation_events.clear();
     let previous_time = state.time;
     state.time += dt;
+    let current_time = state.time;
 
     match state.phase {
         MatchPhase::Regulation => {
-            emit_countdown_events(state, previous_time, state.time, REGULATION_SECONDS);
+            emit_countdown_events(state, previous_time, current_time, REGULATION_SECONDS);
         }
         MatchPhase::Overtime => {
             emit_countdown_events(
                 state,
                 previous_time,
-                state.time,
+                current_time,
                 REGULATION_SECONDS + OVERTIME_SECONDS,
             );
         }

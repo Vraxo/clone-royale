@@ -2,13 +2,14 @@ use bevy::prelude::*;
 
 use super::{Battle, HAND_PANEL_HEIGHT};
 use crate::game::{
-    card_def, MatchPhase, Outcome, Side, OVERTIME_SECONDS, REGULATION_SECONDS, DOUBLE_ENERGY_AT,
-    MAX_ENERGY,
+    card_def, GameState, MatchPhase, Side, DOUBLE_ELIXIR_STARTS_AT, MAX_ELIXIR,
+    OVERTIME_SECONDS, OVERTIME_TRIPLE_ELIXIR_STARTS_AT, REGULATION_SECONDS,
 };
+use crate::session::hud::PLAY_AGAIN_LABEL;
 
 const PANEL_COLOR: Color = Color::srgb(0.1, 0.12, 0.16);
 const BAR_COLOR: Color = Color::srgb(0.16, 0.16, 0.22);
-const ENERGY_COLOR: Color = Color::srgb(0.74, 0.32, 0.95);
+const ELIXIR_COLOR: Color = Color::srgb(0.74, 0.32, 0.95);
 const TEXT_COLOR: Color = Color::srgb(0.96, 0.96, 0.98);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,17 +26,18 @@ pub struct HandButton(pub usize);
 pub struct ControlButton(pub Control);
 
 #[derive(Component)]
-pub struct EnergyFill;
+pub struct ElixirFill;
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HudText {
     Timer,
-    Banners,
+    Crowns,
+    Feed,
     Message,
-    Banner,
-    Energy,
+    Elixir,
     Hand(usize),
     Control(Control),
+    Result,
 }
 
 fn text_bundle(value: &str, size: f32, color: Color) -> (Text, TextFont, TextColor) {
@@ -93,13 +95,13 @@ pub fn spawn_hud(mut commands: Commands) {
                     width: Val::Percent(50.0),
                     ..default()
                 },
-                BackgroundColor(ENERGY_COLOR),
-                EnergyFill,
+                BackgroundColor(ELIXIR_COLOR),
+                ElixirFill,
             ));
             bar.spawn((
                 absolute(Val::Px(8.0), Val::Px(3.0)),
                 text_bundle("", 16.0, TEXT_COLOR),
-                HudText::Energy,
+                HudText::Elixir,
             ));
         });
 
@@ -151,7 +153,28 @@ pub fn spawn_hud(mut commands: Commands) {
             ..default()
         },
         TextColor(TEXT_COLOR),
-        HudText::Banners,
+        HudText::Crowns,
+    ));
+
+    commands.spawn((
+        Node {
+            position_type: PositionType::Absolute,
+            right: Val::Px(12.0),
+            top: Val::Px(40.0),
+            width: Val::Px(300.0),
+            ..default()
+        },
+        Text::new(""),
+        TextFont {
+            font_size: 13.0,
+            ..default()
+        },
+        TextColor(TEXT_COLOR),
+        TextLayout {
+            justify: JustifyText::Right,
+            ..default()
+        },
+        HudText::Feed,
     ));
 
     let controls = [
@@ -208,30 +231,39 @@ pub fn spawn_hud(mut commands: Commands) {
             justify: JustifyText::Center,
             ..default()
         },
-        HudText::Banner,
+        HudText::Result,
     ));
 }
 
+/// Whole seconds, rounded up, as `m:ss`.
 fn clock(seconds: f64) -> String {
     let total = seconds.max(0.0).ceil() as u64;
     format!("{}:{:02}", total / 60, total % 60)
 }
 
-fn timer_text(battle: &Battle) -> String {
-    let game = &battle.game;
+fn timer_text(game: &GameState) -> String {
     match game.phase {
         MatchPhase::Regulation => {
-            let label = if game.time >= DOUBLE_ENERGY_AT {
-                "Double energy"
+            let label = if game.time >= DOUBLE_ELIXIR_STARTS_AT {
+                "Double elixir"
             } else {
                 "Regulation"
             };
             format!("{}  {}", clock(REGULATION_SECONDS - game.time), label)
         }
-        MatchPhase::Overtime => format!(
-            "Overtime  {}",
-            clock(REGULATION_SECONDS + OVERTIME_SECONDS - game.time)
-        ),
+        MatchPhase::Overtime => {
+            let overtime_time = game.time - REGULATION_SECONDS;
+            let label = if overtime_time >= OVERTIME_TRIPLE_ELIXIR_STARTS_AT {
+                "Overtime, triple elixir"
+            } else {
+                "Overtime"
+            };
+            format!(
+                "{}  {}",
+                clock(REGULATION_SECONDS + OVERTIME_SECONDS - game.time),
+                label
+            )
+        }
         MatchPhase::Tiebreaker => "Tiebreaker".to_string(),
         MatchPhase::Finished => "Battle over".to_string(),
     }
@@ -241,10 +273,10 @@ fn hand_color(battle: &Battle, slot: usize) -> Color {
     let Some(card_id) = battle.hand_card(slot) else {
         return BAR_COLOR;
     };
-    if battle.selected == Some(card_id) {
+    if battle.session.selected_card() == Some(card_id) {
         return Color::srgb(0.85, 0.65, 0.15);
     }
-    let affordable = (card_def(card_id).cost as f64) <= battle.game.side(Side::Blue).energy;
+    let affordable = card_def(card_id).cost <= battle.game().side(Side::Blue).elixir;
     if affordable {
         Color::srgb(0.18, 0.3, 0.55)
     } else {
@@ -262,45 +294,47 @@ pub fn update_hud(
     battle: Res<Battle>,
     mut texts: Query<(&mut Text, &HudText)>,
     mut hand: Query<(&HandButton, &mut BackgroundColor)>,
-    mut fills: Query<&mut Node, With<EnergyFill>>,
+    mut fills: Query<&mut Node, With<ElixirFill>>,
 ) {
-    let game = &battle.game;
-    let energy = game.side(Side::Blue).energy;
+    let game = battle.game();
+    let snapshot = battle.session.hud_snapshot();
+    let elixir = game.side(Side::Blue).elixir;
 
     for (slot, mut color) in &mut hand {
         color.0 = hand_color(&battle, slot.0);
     }
 
     for mut fill in &mut fills {
-        fill.width = Val::Percent((energy / MAX_ENERGY * 100.0).clamp(0.0, 100.0) as f32);
+        fill.width = Val::Percent((elixir / MAX_ELIXIR * 100.0).clamp(0.0, 100.0) as f32);
     }
 
     for (mut text, kind) in &mut texts {
         let value = match *kind {
-            HudText::Timer => timer_text(&battle),
-            HudText::Banners => format!(
-                "Blue {}  -  {} Red",
-                game.banner_count(Side::Blue),
-                game.banner_count(Side::Red)
+            HudText::Timer => timer_text(game),
+            HudText::Crowns => format!(
+                "Crowns  Blue {}  -  {} Red",
+                snapshot.crowns_player, snapshot.crowns_opponent
             ),
-            HudText::Message => battle.message.clone(),
-            HudText::Energy => format!("Energy {}", energy.floor() as u32),
+            HudText::Feed => snapshot.feed.join("\n"),
+            HudText::Message => snapshot.placement.clone(),
+            HudText::Elixir => format!("Elixir {}", elixir.floor() as u32),
             HudText::Hand(slot) => match battle.hand_card(slot) {
                 Some(card_id) => {
                     let card = card_def(card_id);
-                    format!("[{}] {}\n{} energy", slot + 1, card.name, card.cost)
+                    format!("[{}] {}\n{} elixir", slot + 1, card.name, card.cost as u32)
                 }
                 None => String::new(),
             },
             HudText::Control(Control::Pause) => {
-                (if battle.paused { "Resume" } else { "Pause" }).to_string()
+                (if snapshot.paused { "Resume" } else { "Pause" }).to_string()
             }
-            HudText::Control(Control::Speed) => format!("Speed {}x", battle.speed()),
+            HudText::Control(Control::Speed) => format!("Speed {}x", snapshot.speed),
             HudText::Control(Control::NewBattle) => "New battle".to_string(),
-            HudText::Banner => match game.winner {
-                Some(Outcome::Winner(Side::Blue)) => "Victory!  Press N for a new battle".to_string(),
-                Some(Outcome::Winner(Side::Red)) => "Defeat.  Press N for a new battle".to_string(),
-                Some(Outcome::Draw) => "Draw!  Press N for a new battle".to_string(),
+            HudText::Result => match &snapshot.result {
+                Some(result) => format!(
+                    "{}  {}\n{}, press N",
+                    result.title, result.summary, PLAY_AGAIN_LABEL
+                ),
                 None => String::new(),
             },
         };

@@ -228,7 +228,7 @@ impl ReplayPlayer {
 fn initial_state(replay: &BattleReplay) -> GameState {
     let mut state = create_game(replay.seed);
     // Blue plays the recorded deck; red is always the bot with the starter deck.
-    let split = 4.min(replay.deck.len());
+    let split = 4usize.min(replay.deck.len());
     state.side_mut(Side::Blue).hand = replay.deck[..split].to_vec();
     state.side_mut(Side::Blue).draw_pile = replay.deck[split..].to_vec();
     state
