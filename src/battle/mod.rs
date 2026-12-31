@@ -1,8 +1,9 @@
 //! Bevy front end for a battle against the bot.
 //!
-//! This layer only presents the game core and forwards player intent to it.
-//! Gameplay outcomes (damage, targeting, placement validity) are decided in
-//! `crate::game`; the systems here never compute them.
+//! This layer only presents the battle session and forwards player intent to
+//! it. Gameplay outcomes (damage, targeting, placement validity) are decided in
+//! `crate::game`, and the session in `crate::session` owns match flow. The
+//! systems here never compute them.
 
 mod hud;
 mod input;
@@ -11,151 +12,67 @@ mod view;
 use bevy::prelude::*;
 use bevy::window::WindowResolution;
 
-use crate::game::{
-    card_def, lane_for_x, snap_to_arena_tile, CardId, CardKind, GameState, PlayError, Side,
-    FIELD_HEIGHT, FIELD_WIDTH, SIMULATION_STEP,
-};
+use crate::game::{CardId, GameState, Side, FIELD_HEIGHT, FIELD_WIDTH};
+use crate::session::{load_saved_deck, BattleSession};
 
 pub const WINDOW_WIDTH: f32 = FIELD_WIDTH as f32;
 pub const WINDOW_HEIGHT: f32 = FIELD_HEIGHT as f32 + HAND_PANEL_HEIGHT;
 pub const HAND_PANEL_HEIGHT: f32 = 160.0;
 pub const CAMERA_Y: f32 = -HAND_PANEL_HEIGHT / 2.0;
 
-const MAX_FRAME_SECONDS: f64 = 0.1;
-const SPEEDS: [f64; 5] = [0.5, 1.0, 2.0, 4.0, 8.0];
-const DEFAULT_MESSAGE: &str = "Choose a card, then deploy on your side.";
-
+/// The Bevy resource. It wraps the session so the input and draw systems use
+/// the same entry points as the rest of the front end.
 #[derive(Resource)]
 pub struct Battle {
-    pub game: GameState,
-    pub selected: Option<CardId>,
-    pub paused: bool,
-    pub speed_index: usize,
-    pub accumulator: f64,
-    pub message: String,
+    pub session: BattleSession,
 }
 
 impl Battle {
     pub fn new(seed: u32) -> Self {
         Battle {
-            game: GameState::new(seed),
-            selected: None,
-            paused: false,
-            speed_index: 1,
-            accumulator: 0.0,
-            message: DEFAULT_MESSAGE.to_string(),
+            session: BattleSession::new(seed, load_saved_deck()),
         }
     }
 
     pub fn restart(&mut self, seed: u32) {
-        let speed_index = self.speed_index;
-        *self = Battle::new(seed);
-        self.speed_index = speed_index;
+        self.session.restart(seed);
     }
 
-    pub fn speed(&self) -> f64 {
-        SPEEDS[self.speed_index]
+    pub fn game(&self) -> &GameState {
+        self.session.game()
     }
 
-    pub fn cycle_speed(&mut self) {
-        self.speed_index = (self.speed_index + 1) % SPEEDS.len();
-    }
-
-    pub fn toggle_pause(&mut self) {
-        if !self.game.game_over {
-            self.paused = !self.paused;
-        }
-    }
-
+    /// True while the battle accepts input and advances on its own.
     pub fn is_live(&self) -> bool {
-        !self.paused && !self.game.game_over
+        !self.session.is_paused() && !self.session.game().game_over
     }
 
     pub fn hand_card(&self, slot: usize) -> Option<CardId> {
-        self.game.side(Side::Blue).hand.get(slot).copied()
+        self.session.game().side(Side::Blue).hand.get(slot).copied()
     }
 
     pub fn advance(&mut self, elapsed_seconds: f64) {
-        if !self.is_live() {
-            return;
-        }
-
-        self.accumulator += elapsed_seconds.min(MAX_FRAME_SECONDS) * self.speed();
-        while self.accumulator >= SIMULATION_STEP {
-            self.accumulator -= SIMULATION_STEP;
-            self.game.step_game(SIMULATION_STEP, Some(Side::Red));
-            if self.game.game_over {
-                break;
-            }
-        }
+        self.session.update(elapsed_seconds);
     }
 
     pub fn select_card(&mut self, card_id: CardId) {
-        if self.paused || self.game.game_over {
-            return;
-        }
-
-        if self.selected == Some(card_id) {
-            self.clear_selection();
-            return;
-        }
-
-        let card = card_def(card_id);
-        if self.game.side(Side::Blue).energy < (card.cost as f64) {
-            self.message = format!("You need {} energy to play {}.", card.cost, card.name);
-            return;
-        }
-
-        self.selected = Some(card_id);
-        self.message = match card.kind {
-            CardKind::Spell(_) => format!("Click anywhere on the arena to cast {}.", card.name),
-            _ => format!("Place {} in your deployment area.", card.name),
-        };
+        self.session.select_card(card_id);
     }
 
     pub fn clear_selection(&mut self) {
-        self.selected = None;
-        self.message = DEFAULT_MESSAGE.to_string();
+        self.session.clear_selection();
     }
 
     pub fn deploy_at(&mut self, x: f64, y: f64) {
-        if self.paused || self.game.game_over {
-            return;
-        }
+        self.session.play_selected_at(x, y);
+    }
 
-        let (point_x, point_y) = snap_to_arena_tile(x, y);
-        let Some(card_id) = self.selected else {
-            self.message = "Select a card first.".to_string();
-            return;
-        };
+    pub fn toggle_pause(&mut self) {
+        self.session.toggle_pause();
+    }
 
-        let card = card_def(card_id);
-        if !self.game.can_place_card(Side::Blue, card_id, point_x, point_y) {
-            self.message = match card.kind {
-                CardKind::Spell(_) => "That spell target is outside the arena or the card is unavailable.".to_string(),
-                _ => "Invalid deployment. Place troops and buildings in an unlocked deployment area.".to_string(),
-            };
-            return;
-        }
-
-        let lane = lane_for_x(point_x);
-        if let Err(error) = self.game.play_card(
-            Side::Blue,
-            card_id,
-            lane,
-            Some(point_x),
-            Some(point_y),
-            Some((point_x, point_y)),
-        ) {
-            self.message = match error {
-                PlayError::NotInHand => "That card is no longer in your hand.".to_string(),
-                PlayError::Unaffordable => format!("You need {} energy to play {}.", card.cost, card.name),
-            };
-            return;
-        }
-
-        self.selected = None;
-        self.message = format!("{} deployed.", card.name);
+    pub fn cycle_speed(&mut self) {
+        self.session.cycle_speed();
     }
 }
 

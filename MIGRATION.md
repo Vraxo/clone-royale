@@ -11,9 +11,10 @@ Reference: the TypeScript/three.js game at github.com/vraxo/cloneroyale.
 
 ## Status
 
-**Not compiled.** The sandbox has no Rust toolchain, crates.io is unreachable, and
-the WASI rustc build hangs in its threading layer. Treat every Rust file as unverified
-until `cargo build` and `cargo test` have run on a machine with network access.
+**Not compiled in the authoring environment.** The sandbox has no Rust toolchain, crates.io is unreachable, and
+the WASI rustc build hangs in its threading layer. A Windows build reported 18 errors, all in the
+old front end; those were ported in the follow-up commit. Treat every Rust file as unverified
+until `cargo build` and `cargo test` pass on a machine with network access.
 
 | Area | TypeScript source | Rust module | State |
 | --- | --- | --- | --- |
@@ -33,7 +34,7 @@ until `cargo build` and `cargo test` have run on a machine with network access.
 | HUD text | `battle/battleHud.ts`, `battleEventFeed.ts` | `session/hud.rs` | Written |
 | Deck screen rules | `decks/deckScreen.ts` | `session/deck.rs` | Written |
 | Hold-to-repeat | `battle/holdControl.ts` | `session/hold.rs` | Written |
-| Bevy front end | `battle/*`, `battle/render3d/*` | `battle/*` | **Stale.** Still the pre-port code. Needs a rewrite on `session::BattleSession` |
+| Bevy front end | `battle/*`, `battle/render3d/*` | `battle/*` | Ported onto `session::BattleSession` (HUD, input, field drawing). Not yet at parity with `render3d/*` |
 
 ## Not started
 

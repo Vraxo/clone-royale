@@ -9,9 +9,9 @@ use bevy::window::PrimaryWindow;
 use super::input::pointer_field_point;
 use super::{field_to_world, Battle};
 use crate::game::{
-    card_def, formation_offsets, lane_x, snap_to_arena_tile, BRIDGE_HALF_WIDTH, CardId, CardKind,
-    CardDef, Effect, EffectStyle, Lane, Projectile, ProjectileSource, Side, Tower, TowerKind, Unit,
-    UnitType, FIELD_HEIGHT, FIELD_WIDTH, RIVER_BOTTOM, RIVER_TOP,
+    can_place_card, card_def, formation_offsets, lane_x, snap_to_arena_tile, CardId, CardKind,
+    Effect, EffectStyle, Lane, Projectile, ProjectileSource, Side, Tower, TowerKind, Unit,
+    UnitType, BRIDGE_HALF_WIDTH, FIELD_HEIGHT, FIELD_WIDTH, RIVER_BOTTOM, RIVER_TOP,
 };
 
 type Rgba = [f32; 4];
@@ -31,8 +31,8 @@ const GRASS: Rgba = [0.33, 0.58, 0.28, 1.0];
 const RIVER: Rgba = [0.2, 0.5, 0.86, 1.0];
 const BRIDGE: Rgba = [0.55, 0.4, 0.25, 1.0];
 const RUBBLE: Rgba = [0.35, 0.35, 0.36, 0.6];
-const KEEP_ACCENT: Rgba = [1.0, 0.82, 0.3, 1.0];
-const WATCHTOWER_ACCENT: Rgba = [0.92, 0.92, 0.94, 1.0];
+const KING_ACCENT: Rgba = [1.0, 0.82, 0.3, 1.0];
+const PRINCESS_ACCENT: Rgba = [0.92, 0.92, 0.94, 1.0];
 const STUNNED: Rgba = [1.0, 0.95, 0.35, 1.0];
 const PREVIEW_OK: Rgba = [0.3, 1.0, 0.4, 0.35];
 const PREVIEW_BAD: Rgba = [1.0, 0.3, 0.3, 0.35];
@@ -140,7 +140,7 @@ pub fn draw_field(
     painter.clear();
     draw_arena(&mut painter);
 
-    let game = &battle.game;
+    let game = battle.game();
     for tower in &game.towers {
         draw_tower(&mut painter, tower);
     }
@@ -156,7 +156,7 @@ pub fn draw_field(
         draw_effect(&mut painter, effect);
     }
 
-    if let Some(card_id) = battle.selected {
+    if let Some(card_id) = battle.session.selected_card() {
         if battle.is_live() {
             if let Some((x, y)) = pointer_field_point(&windows, &cameras) {
                 draw_placement_preview(&mut painter, &battle, card_id, x, y);
@@ -213,10 +213,10 @@ fn effect_color(style: EffectStyle) -> Rgba {
         EffectStyle::Blunt => [0.9, 0.6, 0.3, 1.0],
         EffectStyle::Spin => [1.0, 0.8, 0.3, 1.0],
         EffectStyle::ArrowImpact => [1.0, 1.0, 0.6, 1.0],
-        EffectStyle::TurretImpact => [0.6, 0.6, 0.6, 1.0],
+        EffectStyle::CannonImpact => [0.6, 0.6, 0.6, 1.0],
         EffectStyle::Explosion => [1.0, 0.5, 0.1, 1.0],
-        EffectStyle::Blaze => [1.0, 0.45, 0.1, 1.0],
-        EffectStyle::Darts => [0.9, 0.9, 0.5, 1.0],
+        EffectStyle::Fireball => [1.0, 0.45, 0.1, 1.0],
+        EffectStyle::Arrows => [0.9, 0.9, 0.5, 1.0],
         EffectStyle::Deployment => [0.6, 1.0, 0.8, 1.0],
         EffectStyle::Zap => [0.7, 0.9, 1.0, 1.0],
         EffectStyle::Death => [0.2, 0.2, 0.2, 1.0],
@@ -231,10 +231,10 @@ fn draw_tower(painter: &mut Painter<'_, '_>, tower: &Tower) {
     }
 
     painter.rect(tower.x, tower.y, size, size, Z_TOWER, team_color(tower.side));
-    let accent = if tower.kind == TowerKind::Keep {
-        KEEP_ACCENT
+    let accent = if tower.kind == TowerKind::King {
+        KING_ACCENT
     } else {
-        WATCHTOWER_ACCENT
+        PRINCESS_ACCENT
     };
     painter.rect(tower.x, tower.y, size * 0.5, size * 0.5, Z_TOWER + 0.1, accent);
 
@@ -307,15 +307,15 @@ fn draw_placement_preview(
     cursor_y: f64,
 ) {
     let (x, y) = snap_to_arena_tile(cursor_x, cursor_y);
-    let valid = battle.game.can_place_card(Side::Blue, card_id, x, y);
+    let valid = can_place_card(battle.game(), Side::Blue, card_id, x, y);
     let tint = if valid { PREVIEW_OK } else { PREVIEW_BAD };
-    let card: CardDef = card_def(card_id);
+    let card = card_def(card_id);
 
     match card.kind {
         CardKind::Spell(spell) => painter.circle(x, y, spell.radius, Z_PREVIEW, tint),
         CardKind::Troop(unit) | CardKind::Building(unit) => {
-            for (offset_x, offset_y) in formation_offsets(card.count, unit.radius, Side::Blue.direction()) {
-                painter.circle(x + offset_x, y + offset_y, unit.radius, Z_PREVIEW, tint);
+            for offset in formation_offsets(card.count, unit.radius, Side::Blue.direction()) {
+                painter.circle(x + offset.x, y + offset.y, unit.radius, Z_PREVIEW, tint);
             }
         }
     }
