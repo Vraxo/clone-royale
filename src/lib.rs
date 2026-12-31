@@ -10,4 +10,6 @@ pub mod game;
 pub mod session;
 
 #[cfg(feature = "app")]
+pub mod audio;
+#[cfg(feature = "app")]
 pub mod battle;

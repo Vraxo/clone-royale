@@ -44,7 +44,7 @@ Remaining work, grouped as milestones. Each is independent unless noted.
 1. Replay timeline scrubbing (`replay-timeline`) and replay library (`replays/*`)
 2. Deck screen and card info popup (`decks/*`), navigation and home screen (`app/*`)
 3. Emotes (`battle/battleEmotes.ts`)
-4. Audio: sound effects, music, volume settings (`audio/*`)
+4. Audio: music (`audio/battleMusic.ts`, `menuAudio.ts`) and volume settings. Sound effects are done (`src/audio`, cues generated from `soundEffects.ts`). `battle.opus` needs converting to a format Bevy decodes
 5. 3D rendering parity (`battle/render3d/*`, `render/*`)
 6. PWA install and offline (`pwa/*`)
 7. Online play: client (`multiplayer/*`), server (`server/*`), accounts, replay archive

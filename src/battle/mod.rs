@@ -63,8 +63,9 @@ impl Battle {
         self.session.clear_selection();
     }
 
-    pub fn deploy_at(&mut self, x: f64, y: f64) {
-        self.session.play_selected_at(x, y);
+    /// Returns whether a card was deployed.
+    pub fn deploy_at(&mut self, x: f64, y: f64) -> bool {
+        self.session.play_selected_at(x, y)
     }
 
     pub fn toggle_pause(&mut self) {
@@ -122,6 +123,8 @@ pub fn run() {
         .insert_resource(Battle::new(seed_from_clock()))
         .init_resource::<view::ColorCache>()
         .init_resource::<input::StepHolds>()
+        .init_resource::<crate::audio::SoundEffects>()
+        .add_event::<crate::audio::UiSound>()
         .add_systems(
             Startup,
             (setup_camera, view::setup_shapes, hud::spawn_hud),
@@ -135,6 +138,8 @@ pub fn run() {
                 input::step_buttons,
                 input::field_click,
                 battle_tick,
+                crate::audio::play_battle_sounds,
+                crate::audio::play_ui_sounds,
                 view::draw_field,
                 hud::update_gates,
                 hud::update_hud,
