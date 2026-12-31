@@ -1,17 +1,17 @@
 [package]
-name = "riverhold"
+name = "cloneroyale"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.85"
-description = "Riverhold: a real-time card battler built with Bevy"
+description = "CloneRoyale: a real-time card battler built with Bevy"
 publish = false
 
 [lib]
-name = "riverhold"
+name = "cloneroyale"
 path = "src/lib.rs"
 
 [[bin]]
-name = "riverhold"
+name = "cloneroyale"
 path = "src/main.rs"
 
 [features]

@@ -1,13 +1,37 @@
+//! Card and unit catalogue. Every value is copied from `src/cards/*/*.ts`.
+
 use super::types::{CardId, UnitAttack, UnitType};
 
+pub const OPENING_HAND_SIZE: usize = 4;
+
+pub const STARTER_DECK: [CardId; 8] = [
+    CardId::Giant,
+    CardId::Archers,
+    CardId::MiniPekka,
+    CardId::BabyDragon,
+    CardId::SkeletonArmy,
+    CardId::Cannon,
+    CardId::Fireball,
+    CardId::Arrows,
+];
+
+/// Splits an 8-card deck into the opening hand and the draw pile.
+#[must_use]
+pub fn deal_opening_hand(deck: &[CardId]) -> (Vec<CardId>, Vec<CardId>) {
+    let split = OPENING_HAND_SIZE.min(deck.len());
+    (deck[..split].to_vec(), deck[split..].to_vec())
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct UnitStats {
+pub struct UnitDef {
     pub unit_type: UnitType,
     pub hp: f64,
     pub radius: f64,
     pub mass: f64,
+    /// Zero for stationary units (buildings).
     pub speed: f64,
     pub is_air: bool,
+    /// Two-unit cards deploy as a paired formation that steps side by side.
     pub paired_formation: bool,
     pub damage: f64,
     pub range: f64,
@@ -16,62 +40,69 @@ pub struct UnitStats {
     pub splash_radius: f64,
     pub can_target_air: bool,
     pub targets_buildings_only: bool,
+    /// Seconds before the unit expires on its own (buildings only).
     pub lifetime: Option<f64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct SpellStats {
+pub struct SpellEffect {
     pub damage: f64,
     pub radius: f64,
     pub tower_damage_multiplier: f64,
+    /// Projectile flight time; `None` means the spell resolves instantly.
     pub projectile_duration: Option<f64>,
     pub stun_duration: Option<f64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum CardKind {
-    Troop(UnitStats),
-    Building(UnitStats),
-    Spell(SpellStats),
+    Troop(UnitDef),
+    Building(UnitDef),
+    Spell(SpellEffect),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CardDef {
     pub id: CardId,
     pub name: &'static str,
-    pub cost: u32,
+    pub cost: f64,
     pub deploy_time: f64,
+    /// How many units one play deploys (buildings and spells always 1).
     pub count: usize,
     pub kind: CardKind,
 }
 
-pub const STARTER_DECK: [CardId; 8] = [
-    CardId::Bulwark,
-    CardId::TwinSlingers,
-    CardId::Hammerwright,
-    CardId::Wyrmling,
-    CardId::BoneLegion,
-    CardId::SentryTurret,
-    CardId::BlazeOrb,
-    CardId::RainOfDarts,
-];
+impl CardDef {
+    #[must_use]
+    pub fn is_spell(&self) -> bool {
+        matches!(self.kind, CardKind::Spell(_))
+    }
 
-pub const ALL_CARDS: [CardId; 11] = [
-    CardId::Bulwark,
-    CardId::TwinSlingers,
-    CardId::Hammerwright,
-    CardId::Wyrmling,
-    CardId::BoneLegion,
-    CardId::SentryTurret,
-    CardId::BlazeOrb,
-    CardId::RainOfDarts,
-    CardId::Vanguard,
-    CardId::Jolt,
-    CardId::Whirlblade,
-];
+    #[must_use]
+    pub fn is_building(&self) -> bool {
+        matches!(self.kind, CardKind::Building(_))
+    }
 
-const BULWARK: UnitStats = UnitStats {
-    unit_type: UnitType::Bulwark,
+    /// The unit definition for troop and building cards.
+    #[must_use]
+    pub fn unit(&self) -> Option<UnitDef> {
+        match self.kind {
+            CardKind::Troop(unit) | CardKind::Building(unit) => Some(unit),
+            CardKind::Spell(_) => None,
+        }
+    }
+
+    #[must_use]
+    pub fn spell(&self) -> Option<SpellEffect> {
+        match self.kind {
+            CardKind::Spell(effect) => Some(effect),
+            _ => None,
+        }
+    }
+}
+
+const GIANT: UnitDef = UnitDef {
+    unit_type: UnitType::Giant,
     hp: 1850.0,
     radius: 22.0,
     mass: 100.0,
@@ -88,8 +119,8 @@ const BULWARK: UnitStats = UnitStats {
     lifetime: None,
 };
 
-const SLINGER: UnitStats = UnitStats {
-    unit_type: UnitType::Slinger,
+const ARCHER: UnitDef = UnitDef {
+    unit_type: UnitType::Archer,
     hp: 285.0,
     radius: 10.0,
     mass: 1.0,
@@ -106,8 +137,8 @@ const SLINGER: UnitStats = UnitStats {
     lifetime: None,
 };
 
-const HAMMERWRIGHT: UnitStats = UnitStats {
-    unit_type: UnitType::Hammerwright,
+const MINI_PEKKA: UnitDef = UnitDef {
+    unit_type: UnitType::MiniPekka,
     hp: 900.0,
     radius: 14.0,
     mass: 1.0,
@@ -124,8 +155,8 @@ const HAMMERWRIGHT: UnitStats = UnitStats {
     lifetime: None,
 };
 
-const WYRMLING: UnitStats = UnitStats {
-    unit_type: UnitType::Wyrmling,
+const BABY_DRAGON: UnitDef = UnitDef {
+    unit_type: UnitType::BabyDragon,
     hp: 850.0,
     radius: 17.0,
     mass: 1.0,
@@ -142,8 +173,8 @@ const WYRMLING: UnitStats = UnitStats {
     lifetime: None,
 };
 
-const BONELING: UnitStats = UnitStats {
-    unit_type: UnitType::Boneling,
+const SKELETON: UnitDef = UnitDef {
+    unit_type: UnitType::Skeleton,
     hp: 115.0,
     radius: 7.0,
     mass: 0.5,
@@ -160,8 +191,8 @@ const BONELING: UnitStats = UnitStats {
     lifetime: None,
 };
 
-const TURRET: UnitStats = UnitStats {
-    unit_type: UnitType::Turret,
+const CANNON: UnitDef = UnitDef {
+    unit_type: UnitType::Cannon,
     hp: 1050.0,
     radius: 15.0,
     mass: 1.0,
@@ -178,8 +209,8 @@ const TURRET: UnitStats = UnitStats {
     lifetime: Some(32.0),
 };
 
-const VANGUARD: UnitStats = UnitStats {
-    unit_type: UnitType::Vanguard,
+const KNIGHT: UnitDef = UnitDef {
+    unit_type: UnitType::Knight,
     hp: 1120.0,
     radius: 14.0,
     mass: 38.0,
@@ -196,8 +227,8 @@ const VANGUARD: UnitStats = UnitStats {
     lifetime: None,
 };
 
-const WHIRLBLADE: UnitStats = UnitStats {
-    unit_type: UnitType::Whirlblade,
+const VALKYRIE: UnitDef = UnitDef {
+    unit_type: UnitType::Valkyrie,
     hp: 1400.0,
     radius: 16.0,
     mass: 46.0,
@@ -214,74 +245,120 @@ const WHIRLBLADE: UnitStats = UnitStats {
     lifetime: None,
 };
 
-#[must_use]
-
-pub fn card_def(id: CardId) -> CardDef {
-    let troop = |name, cost, count, unit| CardDef {
-        id,
-        name,
-        cost,
-        deploy_time: 1.0,
-        count,
-        kind: CardKind::Troop(unit),
-    };
-    let spell = |name, cost, stats| CardDef {
-        id,
-        name,
-        cost,
+/// All cards, in the same order as `CardId::ALL`.
+pub static CARD_DEFS: [CardDef; 11] = [
+    CardDef {
+        id: CardId::Giant,
+        name: "Giant",
+        cost: 5.0,
         deploy_time: 1.0,
         count: 1,
-        kind: CardKind::Spell(stats),
-    };
+        kind: CardKind::Troop(GIANT),
+    },
+    CardDef {
+        id: CardId::Archers,
+        name: "Archers",
+        cost: 3.0,
+        deploy_time: 1.0,
+        count: 2,
+        kind: CardKind::Troop(ARCHER),
+    },
+    CardDef {
+        id: CardId::MiniPekka,
+        name: "Mini P.E.K.K.A",
+        cost: 4.0,
+        deploy_time: 1.0,
+        count: 1,
+        kind: CardKind::Troop(MINI_PEKKA),
+    },
+    CardDef {
+        id: CardId::BabyDragon,
+        name: "Baby Dragon",
+        cost: 4.0,
+        deploy_time: 1.0,
+        count: 1,
+        kind: CardKind::Troop(BABY_DRAGON),
+    },
+    CardDef {
+        id: CardId::SkeletonArmy,
+        name: "Skeleton Army",
+        cost: 3.0,
+        deploy_time: 1.0,
+        count: 15,
+        kind: CardKind::Troop(SKELETON),
+    },
+    CardDef {
+        id: CardId::Cannon,
+        name: "Cannon",
+        cost: 3.0,
+        deploy_time: 1.0,
+        count: 1,
+        kind: CardKind::Building(CANNON),
+    },
+    CardDef {
+        id: CardId::Fireball,
+        name: "Fireball",
+        cost: 4.0,
+        deploy_time: 1.0,
+        count: 1,
+        kind: CardKind::Spell(SpellEffect {
+            damage: 325.0,
+            radius: 92.0,
+            tower_damage_multiplier: 0.28,
+            projectile_duration: Some(0.55),
+            stun_duration: None,
+        }),
+    },
+    CardDef {
+        id: CardId::Arrows,
+        name: "Arrows",
+        cost: 3.0,
+        deploy_time: 1.0,
+        count: 1,
+        kind: CardKind::Spell(SpellEffect {
+            damage: 132.0,
+            radius: 132.0,
+            tower_damage_multiplier: 0.28,
+            projectile_duration: Some(0.36),
+            stun_duration: None,
+        }),
+    },
+    CardDef {
+        id: CardId::Knight,
+        name: "Knight",
+        cost: 3.0,
+        deploy_time: 1.0,
+        count: 1,
+        kind: CardKind::Troop(KNIGHT),
+    },
+    CardDef {
+        id: CardId::Zap,
+        name: "Zap",
+        cost: 2.0,
+        deploy_time: 1.0,
+        count: 1,
+        kind: CardKind::Spell(SpellEffect {
+            damage: 100.0,
+            radius: 92.0,
+            tower_damage_multiplier: 0.28,
+            projectile_duration: None,
+            stun_duration: Some(0.5),
+        }),
+    },
+    CardDef {
+        id: CardId::Valkyrie,
+        name: "Valkyrie",
+        cost: 4.0,
+        deploy_time: 1.0,
+        count: 1,
+        kind: CardKind::Troop(VALKYRIE),
+    },
+];
 
-    match id {
-        CardId::Bulwark => troop("Bulwark", 5, 1, BULWARK),
-        CardId::TwinSlingers => troop("Twin Slingers", 3, 2, SLINGER),
-        CardId::Hammerwright => troop("Hammerwright", 4, 1, HAMMERWRIGHT),
-        CardId::Wyrmling => troop("Wyrmling", 4, 1, WYRMLING),
-        CardId::BoneLegion => troop("Bone Legion", 3, 15, BONELING),
-        CardId::Vanguard => troop("Vanguard", 3, 1, VANGUARD),
-        CardId::Whirlblade => troop("Whirlblade", 4, 1, WHIRLBLADE),
-        CardId::SentryTurret => CardDef {
-            id,
-            name: "Sentry Turret",
-            cost: 3,
-            deploy_time: 1.0,
-            count: 1,
-            kind: CardKind::Building(TURRET),
-        },
-        CardId::BlazeOrb => spell(
-            "Blaze Orb",
-            4,
-            SpellStats {
-                damage: 325.0,
-                radius: 92.0,
-                tower_damage_multiplier: 0.28,
-                projectile_duration: Some(0.55),
-                stun_duration: None,
-            },
-        ),
-        CardId::RainOfDarts => spell(
-            "Rain of Darts",
-            3,
-            SpellStats {
-                damage: 132.0,
-                radius: 132.0,
-                tower_damage_multiplier: 0.28,
-                projectile_duration: Some(0.36),
-                stun_duration: None,
-            },
-        ),
-        CardId::Jolt => spell(
-            "Jolt",
-            2,
-            SpellStats {
-                damage: 100.0,
-                radius: 92.0,
-                tower_damage_multiplier: 0.28,
-                projectile_duration: None,
-                stun_duration: Some(0.5),
-            },
-        ),
-    }
+#[must_use]
+pub fn card_def(id: CardId) -> &'static CardDef {
+    CARD_DEFS
+        .iter()
+        .find(|card| card.id == id)
+        .expect("every CardId has a CARD_DEFS entry")
 }
