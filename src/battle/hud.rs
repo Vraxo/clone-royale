@@ -17,6 +17,27 @@ pub enum Control {
     Pause,
     Speed,
     NewBattle,
+    /// Held: rewinds one step per repeat.
+    StepBack,
+    /// Held: advances one step per repeat.
+    Step,
+    WatchReplay,
+    ExitReplay,
+    ReplayPlayPause,
+}
+
+/// When a control is shown. `update_gates` applies this each frame.
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Gate {
+    Always,
+    /// Hidden during a replay.
+    NotReplay,
+    /// Live battle still in progress.
+    Live,
+    /// Only during a replay.
+    Replay,
+    /// After a finished battle that has a replay to watch.
+    WatchReplay,
 }
 
 #[derive(Component)]
@@ -33,10 +54,12 @@ pub enum HudText {
     Timer,
     Crowns,
     Feed,
+    Stats,
     Message,
     Elixir,
     Hand(usize),
     Control(Control),
+    ReplayClock,
     Result,
 }
 
@@ -57,6 +80,14 @@ fn absolute(left: Val, top: Val) -> Node {
         left,
         top,
         ..default()
+    }
+}
+
+fn visibility_for(show: bool) -> Visibility {
+    if show {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
     }
 }
 
@@ -177,12 +208,25 @@ pub fn spawn_hud(mut commands: Commands) {
         HudText::Feed,
     ));
 
+    commands.spawn((
+        absolute(Val::Px(12.0), Val::Px(128.0)),
+        text_bundle("", 13.0, TEXT_COLOR),
+        HudText::Stats,
+    ));
+
+    // Left, width, and gate for each control. Replay and live controls share
+    // slots, so only one set is visible at a time.
     let controls = [
-        (Control::Pause, 12.0, 96.0),
-        (Control::Speed, 116.0, 96.0),
-        (Control::NewBattle, 220.0, 130.0),
+        (Control::Pause, 12.0, 96.0, Gate::Live),
+        (Control::Speed, 116.0, 96.0, Gate::Always),
+        (Control::NewBattle, 220.0, 130.0, Gate::NotReplay),
+        (Control::StepBack, 358.0, 80.0, Gate::Live),
+        (Control::Step, 446.0, 80.0, Gate::Live),
+        (Control::WatchReplay, 358.0, 170.0, Gate::WatchReplay),
+        (Control::ReplayPlayPause, 12.0, 96.0, Gate::Replay),
+        (Control::ExitReplay, 220.0, 130.0, Gate::Replay),
     ];
-    for (control, left, width) in controls {
+    for (control, left, width, gate) in controls {
         commands
             .spawn((
                 Button,
@@ -198,6 +242,8 @@ pub fn spawn_hud(mut commands: Commands) {
                 },
                 BackgroundColor(BAR_COLOR),
                 ControlButton(control),
+                gate,
+                Visibility::Inherited,
             ))
             .with_children(|button| {
                 button.spawn((
@@ -206,6 +252,14 @@ pub fn spawn_hud(mut commands: Commands) {
                 ));
             });
     }
+
+    commands.spawn((
+        absolute(Val::Px(12.0), Val::Px(152.0)),
+        text_bundle("", 15.0, TEXT_COLOR),
+        HudText::ReplayClock,
+        Gate::Replay,
+        Visibility::Inherited,
+    ));
 
     commands.spawn((
         absolute(Val::Px(12.0), Val::Px(84.0)),
@@ -290,6 +344,29 @@ fn set_text(text: &mut Text, value: String) {
     }
 }
 
+/// Shows or hides gated controls. Runs every frame so the set matches the
+/// battle state (live, finished, or replaying).
+pub fn update_gates(battle: Res<Battle>, mut gated: Query<(&mut Visibility, &Gate)>) {
+    let replaying = battle.session.is_replaying();
+    let game_over = battle.game().game_over;
+    let live = !replaying && !game_over;
+    let watch = battle.session.last_replay().is_some() && !replaying;
+
+    for (mut visibility, gate) in &mut gated {
+        let show = match gate {
+            Gate::Always => true,
+            Gate::NotReplay => !replaying,
+            Gate::Live => live,
+            Gate::Replay => replaying,
+            Gate::WatchReplay => watch,
+        };
+        let target = visibility_for(show);
+        if *visibility != target {
+            *visibility = target;
+        }
+    }
+}
+
 pub fn update_hud(
     battle: Res<Battle>,
     mut texts: Query<(&mut Text, &HudText)>,
@@ -316,6 +393,15 @@ pub fn update_hud(
                 snapshot.crowns_player, snapshot.crowns_opponent
             ),
             HudText::Feed => snapshot.feed.join("\n"),
+            HudText::Stats => format!(
+                "Blue: {} units, {} towers, {} played     Red: {} units, {} towers, {} played",
+                snapshot.player.units,
+                snapshot.player.towers,
+                snapshot.player.cards_played,
+                snapshot.opponent.units,
+                snapshot.opponent.towers,
+                snapshot.opponent.cards_played,
+            ),
             HudText::Message => snapshot.placement.clone(),
             HudText::Elixir => format!("Elixir {}", elixir.floor() as u32),
             HudText::Hand(slot) => match battle.hand_card(slot) {
@@ -329,7 +415,17 @@ pub fn update_hud(
                 (if snapshot.paused { "Resume" } else { "Pause" }).to_string()
             }
             HudText::Control(Control::Speed) => format!("Speed {}x", snapshot.speed),
-            HudText::Control(Control::NewBattle) => "New battle".to_string(),
+            HudText::Control(Control::NewBattle) => {
+                (if game.game_over { PLAY_AGAIN_LABEL } else { "New battle" }).to_string()
+            }
+            HudText::Control(Control::StepBack) => "<< Back".to_string(),
+            HudText::Control(Control::Step) => ">> Step".to_string(),
+            HudText::Control(Control::WatchReplay) => "Watch replay".to_string(),
+            HudText::Control(Control::ExitReplay) => "Exit replay".to_string(),
+            HudText::Control(Control::ReplayPlayPause) => {
+                (if snapshot.paused { "Play" } else { "Pause" }).to_string()
+            }
+            HudText::ReplayClock => snapshot.replay_clock.clone().unwrap_or_default(),
             HudText::Result => match &snapshot.result {
                 Some(result) => format!(
                     "{}  {}\n{}, press N",

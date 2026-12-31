@@ -34,9 +34,23 @@ until `cargo build` and `cargo test` pass on a machine with network access.
 | HUD text | `battle/battleHud.ts`, `battleEventFeed.ts` | `session/hud.rs` | Written |
 | Deck screen rules | `decks/deckScreen.ts` | `session/deck.rs` | Written |
 | Hold-to-repeat | `battle/holdControl.ts` | `session/hold.rs` | Written |
-| Bevy front end | `battle/*`, `battle/render3d/*` | `battle/*` | Ported onto `session::BattleSession` (HUD, input, field drawing). Not yet at parity with `render3d/*` |
+| Bevy front end (local battle) | `battle/*` | `battle/*` | Ported onto `session::BattleSession`: HUD, stats, step back/forward with hold-to-repeat, watch/exit replay, play-again, result panel, event feed |
+| Bevy 3D renderer | `battle/render3d/*`, `render/*` | not started | The Rust front end draws 2D shapes only |
 
 ## Not started
+
+Remaining work, grouped as milestones. Each is independent unless noted.
+
+1. Replay timeline scrubbing (`replay-timeline`) and replay library (`replays/*`)
+2. Deck screen and card info popup (`decks/*`), navigation and home screen (`app/*`)
+3. Emotes (`battle/battleEmotes.ts`)
+4. Audio: sound effects, music, volume settings (`audio/*`)
+5. 3D rendering parity (`battle/render3d/*`, `render/*`)
+6. PWA install and offline (`pwa/*`)
+7. Online play: client (`multiplayer/*`), server (`server/*`), accounts, replay archive
+8. Scripts and tests (`scripts/*`, `tests/unit/battle/*`) ported to Rust
+
+Items below are the detail for each gap.
 
 - Audio (`src/audio/*`) and music/SFX playback
 - Emotes UI

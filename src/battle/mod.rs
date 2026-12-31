@@ -121,6 +121,7 @@ pub fn run() {
         .insert_resource(ClearColor(Color::srgb(0.06, 0.07, 0.09)))
         .insert_resource(Battle::new(seed_from_clock()))
         .init_resource::<view::ColorCache>()
+        .init_resource::<input::StepHolds>()
         .add_systems(
             Startup,
             (setup_camera, view::setup_shapes, hud::spawn_hud),
@@ -131,9 +132,11 @@ pub fn run() {
                 input::keyboard,
                 input::hand_buttons,
                 input::control_buttons,
+                input::step_buttons,
                 input::field_click,
                 battle_tick,
                 view::draw_field,
+                hud::update_gates,
                 hud::update_hud,
             )
                 .chain(),

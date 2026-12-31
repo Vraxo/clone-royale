@@ -452,3 +452,41 @@ impl BattleSession {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::{ReplayPlayer, STARTER_DECK};
+
+    #[test]
+    fn step_back_rewinds_one_step_and_pauses() {
+        let mut session = BattleSession::new(7, STARTER_DECK.to_vec());
+        for _ in 0..10 {
+            session.advance_one_step();
+        }
+        let before = session.game().time;
+        assert!(session.step_back());
+        assert!(session.is_paused());
+        assert!(session.game().time < before);
+    }
+
+    #[test]
+    fn finished_battle_replays_to_the_same_winner() {
+        let mut session = BattleSession::new(12_345, STARTER_DECK.to_vec());
+        let mut steps = 0;
+        while !session.game().game_over && steps < 20_000 {
+            session.advance_one_step();
+            steps += 1;
+        }
+        assert!(session.game().game_over, "battle should finish within the step budget");
+
+        let replay = session.last_replay().cloned().expect("a finished battle records a replay");
+        assert!(replay.is_valid());
+
+        let mut player = ReplayPlayer::new(replay).expect("recorded replay is valid");
+        while !player.is_finished() {
+            player.step();
+        }
+        assert_eq!(player.state().winner, session.game().winner);
+    }
+}
