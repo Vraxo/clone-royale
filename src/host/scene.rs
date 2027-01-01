@@ -683,7 +683,7 @@ pub fn sync_battle_scene(
     );
     for projectile in &state.projectiles {
         let progress = if projectile.duration > 0.0 {
-            (projectile.age / projectile.duration).min(1.0).max(0.0)
+            (projectile.age / projectile.duration).clamp(0.0, 1.0)
         } else {
             1.0
         };
@@ -725,7 +725,7 @@ pub fn sync_battle_scene(
     // Effects: a translucent disc on the ground that grows and is gone when the effect ends.
     for effect in &state.effects {
         let progress = if effect.lifetime > 0.0 {
-            (effect.age / effect.lifetime).min(1.0).max(0.0)
+            (effect.age / effect.lifetime).clamp(0.0, 1.0)
         } else {
             1.0
         };

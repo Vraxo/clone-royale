@@ -469,6 +469,7 @@ impl GradientFill {
 }
 
 /// Gives every element with a [`GradientFill`] its material, and keeps it up to date.
+#[allow(clippy::type_complexity)]
 pub fn attach_gradients(
     mut commands: Commands,
     mut gradients: ResMut<Assets<Gradient>>,
@@ -3738,7 +3739,7 @@ fn contain(bounds: Vec2, image: Vec2) -> Vec2 {
 
 /// The HUD's style rules that depend on the size of the page and on the
 /// state of the game: `HUD_CSS`, including its `@media (max-width: 520px)` part.
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn sync_hud(
     game: Res<Game>,
     size: Res<PageSize>,
@@ -4194,6 +4195,7 @@ pub fn scroll_page(
 /// After layout: where everything ended up. The game needs the boxes of the
 /// hand's cards (`getBoundingClientRect` in `handCardAt`), and the input
 /// needs those of the buttons.
+#[allow(clippy::type_complexity)]
 pub fn measure_page(
     mut game: ResMut<Game>,
     mut rects: ResMut<PageRects>,
@@ -4255,10 +4257,23 @@ mod tests {
 
     #[test]
     fn reads_css_colours() {
-        assert_eq!(css("#fff"), Color::srgba_u8(255, 255, 255, 255));
-        assert_eq!(css("#0008"), Color::srgba_u8(0, 0, 0, 136));
+        assert_eq!(css_srgba("#fff"), Srgba::rgba_u8(255, 255, 255, 255));
+        assert_eq!(css_srgba("#0008"), Srgba::rgba_u8(0, 0, 0, 136));
+        assert_eq!(css_srgba("#102d50"), Srgba::rgba_u8(16, 45, 80, 255));
+        assert_eq!(css_srgba("#102d50ed"), Srgba::rgba_u8(16, 45, 80, 237));
+    }
+
+    #[test]
+    fn gives_dark_veils_the_alpha_that_looks_as_in_a_browser() {
+        // Opaque colours and light ones keep the numbers written.
         assert_eq!(css("#102d50"), Color::srgba_u8(16, 45, 80, 255));
-        assert_eq!(css("#102d50ed"), Color::srgba_u8(16, 45, 80, 237));
+        assert_eq!(rgba(255, 255, 255, 0.5), Color::srgba(1.0, 1.0, 1.0, 0.5));
+        // A dark translucent colour covers more: 1 - (1 - alpha)^2.2.
+        let Color::Srgba(veil) = rgba(0, 0, 0, 0.5) else {
+            panic!("the page's colours are sRGB");
+        };
+        assert!((veil.alpha - (1.0 - 0.5f32.powf(2.2))).abs() < 1e-6);
+        assert_eq!((veil.red, veil.green, veil.blue), (0.0, 0.0, 0.0));
     }
 
     #[test]
