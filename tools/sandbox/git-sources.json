@@ -1,0 +1,192 @@
+{
+ "_bevy": {
+  "ref": "refs/tags/v0.16.1",
+  "repo": "bevyengine/bevy",
+  "version": "0.16.1"
+ },
+ "accesskit@0.18.0": {
+  "ref": "refs/tags/accesskit-v0.18.0",
+  "repo": "AccessKit/accesskit"
+ },
+ "accesskit_winit@0.25.0": {
+  "ref": "refs/tags/accesskit_winit-v0.25.0",
+  "repo": "AccessKit/accesskit"
+ },
+ "async-fs@2.3.0": {
+  "ref": "refs/tags/v2.3.0",
+  "repo": "smol-rs/async-fs"
+ },
+ "bevy_color@0.16.2": {
+  "ref": "refs/tags/v0.16.1",
+  "repo": "bevyengine/bevy"
+ },
+ "cosmic-text@0.13.2": {
+  "ref": "refs/tags/0.13.2",
+  "repo": "pop-os/cosmic-text"
+ },
+ "ctrlc@3.5.4": {
+  "ref": "refs/tags/3.5.4",
+  "repo": "Detegr/rust-ctrlc"
+ },
+ "derive_more-impl@1.0.0": {
+  "ref": "refs/tags/v1.0.0",
+  "repo": "JelteF/derive_more"
+ },
+ "derive_more@1.0.0": {
+  "ref": "refs/tags/v1.0.0",
+  "repo": "JelteF/derive_more"
+ },
+ "encase@0.10.0": {
+  "ref": "refs/tags/v0.10.0",
+  "repo": "teoxoy/encase"
+ },
+ "encase_derive@0.10.0": {
+  "ref": "refs/tags/v0.10.0",
+  "repo": "teoxoy/encase"
+ },
+ "encase_derive_impl@0.10.0": {
+  "ref": "refs/tags/v0.10.0",
+  "repo": "teoxoy/encase"
+ },
+ "erased-serde@0.4.12": {
+  "ref": "refs/tags/0.4.12",
+  "repo": "dtolnay/erased-serde"
+ },
+ "fontconfig-parser@0.5.9": {
+  "ref": "82a2c80ed19303cff2553e9d663b679b42646ffe",
+  "repo": "Riey/fontconfig-parser"
+ },
+ "fontdb@0.16.2": {
+  "ref": "refs/tags/v0.16.2",
+  "repo": "RazrFalcon/fontdb"
+ },
+ "futures-lite@2.7.0": {
+  "ref": "refs/tags/v2.7.0",
+  "repo": "smol-rs/futures-lite"
+ },
+ "glam@0.29.3": {
+  "ref": "refs/tags/0.29.3",
+  "repo": "bitshifter/glam-rs"
+ },
+ "gpu-alloc-types@0.3.1": {
+  "ref": "61020bdcb4eb04fca6bbf748aeb9570e859236e0",
+  "repo": "zakarumych/gpu-alloc"
+ },
+ "gpu-alloc@0.6.2": {
+  "ref": "61020bdcb4eb04fca6bbf748aeb9570e859236e0",
+  "repo": "zakarumych/gpu-alloc"
+ },
+ "grid@0.15.0": {
+  "ref": "refs/tags/v0.15.0",
+  "repo": "becheran/grid"
+ },
+ "hexasphere@15.1.0": {
+  "ref": "cb00fd0db57cc009dab254afad7e7db839b5ef0d",
+  "repo": "OptimisticPeach/hexasphere"
+ },
+ "image@0.25.9": {
+  "ref": "refs/tags/v0.25.9",
+  "repo": "image-rs/image"
+ },
+ "moxcms@0.7.11": {
+  "ref": "refs/tags/0.7.11",
+  "repo": "awxkee/moxcms"
+ },
+ "naga@24.0.0": {
+  "ref": "refs/tags/v24.0.0",
+  "repo": "gfx-rs/wgpu"
+ },
+ "naga_oil@0.17.1": {
+  "ref": "refs/tags/0.17.1",
+  "repo": "bevyengine/naga_oil"
+ },
+ "polling@3.12.0": {
+  "ref": "refs/tags/v3.12.0",
+  "repo": "smol-rs/polling"
+ },
+ "rand_distr@0.4.3": {
+  "ref": "refs/tags/rand_distr-0.4.3",
+  "repo": "rust-random/rand"
+ },
+ "read-fonts@0.47.0": {
+  "repo": "googlefonts/fontations"
+ },
+ "rodio@0.20.1": {
+  "ref": "refs/tags/v0.20.1",
+  "repo": "RustAudio/rodio"
+ },
+ "ron@0.8.1": {
+  "ref": "refs/tags/v0.8.1",
+  "repo": "ron-rs/ron"
+ },
+ "roxmltree@0.21.3": {
+  "ref": "refs/tags/v0.21.3",
+  "repo": "RazrFalcon/roxmltree"
+ },
+ "rustybuzz@0.14.1": {
+  "ref": "refs/tags/v0.14.1",
+  "repo": "harfbuzz/rustybuzz"
+ },
+ "skrifa@0.50.0": {
+  "repo": "googlefonts/fontations"
+ },
+ "swash@0.2.11": {
+  "repo": "dfrg/swash"
+ },
+ "syn@3.0.14": {
+  "ref": "refs/tags/3.0.14",
+  "repo": "dtolnay/syn"
+ },
+ "taffy@0.7.7": {
+  "ref": "refs/tags/v0.7.7",
+  "repo": "DioxusLabs/taffy"
+ },
+ "thiserror-impl@2.0.28": {
+  "ref": "refs/tags/2.0.28",
+  "repo": "dtolnay/thiserror"
+ },
+ "thiserror@2.0.28": {
+  "ref": "refs/tags/2.0.28",
+  "repo": "dtolnay/thiserror"
+ },
+ "ttf-parser@0.20.0": {
+  "ref": "refs/tags/v0.20.0",
+  "repo": "harfbuzz/ttf-parser"
+ },
+ "ttf-parser@0.21.1": {
+  "ref": "refs/tags/v0.21.1",
+  "repo": "harfbuzz/ttf-parser"
+ },
+ "unicode-bidi-mirroring@0.2.0": {
+  "ref": "refs/tags/v0.2.0",
+  "repo": "RazrFalcon/unicode-bidi-mirroring"
+ },
+ "unicode-ccc@0.2.0": {
+  "ref": "refs/tags/v0.2.0",
+  "repo": "RazrFalcon/unicode-ccc"
+ },
+ "uuid@1.26.1": {
+  "ref": "refs/tags/v1.26.1",
+  "repo": "uuid-rs/uuid"
+ },
+ "variadics_please@1.1.0": {
+  "ref": "f357fb5a036997a686e7e67c034f64179e03cfc5",
+  "repo": "bevyengine/variadics_please"
+ },
+ "wgpu-core@24.0.5": {
+  "ref": "refs/tags/v24.0.5",
+  "repo": "gfx-rs/wgpu"
+ },
+ "wgpu-hal@24.0.4": {
+  "ref": "refs/tags/v24.0.4",
+  "repo": "gfx-rs/wgpu"
+ },
+ "wgpu-types@24.0.0": {
+  "ref": "refs/tags/v24.0.0",
+  "repo": "gfx-rs/wgpu"
+ },
+ "wgpu@24.0.5": {
+  "ref": "refs/tags/v24.0.5",
+  "repo": "gfx-rs/wgpu"
+ }
+}

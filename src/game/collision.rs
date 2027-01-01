@@ -1,54 +1,49 @@
-//! Unit-vs-unit and unit-vs-tower separation (`src/game/collision.ts`).
+use super::state::{FIELD_HEIGHT, FIELD_WIDTH};
+use super::types::{GameState, Side, Tower, Unit};
 
-use super::constants::{FIELD_HEIGHT, FIELD_WIDTH};
-use super::movement::clamp;
-use super::types::{Side, Tower, Unit};
-
-fn is_pushable(unit: &Unit) -> bool {
-    unit.hp > 0.0 && unit.appearance_delay <= 0.0
-}
-
-fn is_deploying(unit: &Unit) -> bool {
-    unit.appearance_delay > 0.0 || unit.deploy_remaining > 0.0
+fn is_air(unit: &Unit) -> bool {
+    unit.is_troop() && unit.movement.is_some_and(|movement| movement.is_air)
 }
 
 fn can_move(unit: &Unit) -> bool {
-    !unit.is_building && unit.speed > 0.0
+    unit.is_troop() && unit.movement.is_some_and(|movement| movement.speed > 0.0)
 }
 
-/// Pushes two overlapping units apart (three passes), splitting the overlap by mass.
-/// Deploying units are stationary: they push others but are never pushed.
 fn separate_units(units: &mut [Unit]) {
-    for _ in 0..3 {
+    for _iteration in 0..3 {
         for first_index in 0..units.len() {
-            if !is_pushable(&units[first_index]) {
-                continue;
+            {
+                let first = &units[first_index];
+                if first.health.hp <= 0.0 || first.deployment.appearance_delay > 0.0 {
+                    continue;
+                }
             }
 
-            for second_index in (first_index + 1)..units.len() {
-                if !is_pushable(&units[second_index]) {
+            for second_index in first_index + 1..units.len() {
+                let (head, tail) = units.split_at_mut(second_index);
+                let first = &mut head[first_index];
+                let second = &mut tail[0];
+                if second.health.hp <= 0.0
+                    || second.deployment.appearance_delay > 0.0
+                    || is_air(first) != is_air(second)
+                {
                     continue;
                 }
 
-                let mut first = units[first_index];
-                let mut second = units[second_index];
-
-                if first.is_air_troop() != second.is_air_troop() {
-                    continue;
-                }
-
-                let first_deploying = is_deploying(&first);
-                let second_deploying = is_deploying(&second);
-                let first_can_move = can_move(&first);
-                let second_can_move = can_move(&second);
+                let first_deploying =
+                    first.deployment.appearance_delay > 0.0 || first.deployment.remaining > 0.0;
+                let second_deploying =
+                    second.deployment.appearance_delay > 0.0 || second.deployment.remaining > 0.0;
+                let first_can_move = can_move(first);
+                let second_can_move = can_move(second);
                 if !first_can_move && !second_can_move {
                     continue;
                 }
 
-                let dx = second.x - first.x;
-                let dy = second.y - first.y;
+                let dx = second.transform.x - first.transform.x;
+                let dy = second.transform.y - first.transform.y;
                 let distance_squared = dx * dx + dy * dy;
-                let minimum_distance = first.radius + second.radius + 2.0;
+                let minimum_distance = first.collision.radius + second.collision.radius + 2.0;
                 if distance_squared >= minimum_distance * minimum_distance {
                     continue;
                 }
@@ -72,9 +67,11 @@ fn separate_units(units: &mut [Unit]) {
                 } else if second_deploying && !first_deploying {
                     first_displacement = if first_can_move { overlap } else { 0.0 };
                 } else if first_can_move && second_can_move {
-                    let total_mass = first.mass + second.mass;
-                    first_displacement = overlap * second.mass / total_mass;
-                    second_displacement = overlap * first.mass / total_mass;
+                    let first_mass = first.collision.mass.unwrap_or(1.0);
+                    let second_mass = second.collision.mass.unwrap_or(1.0);
+                    let total_mass = first_mass + second_mass;
+                    first_displacement = overlap * second_mass / total_mass;
+                    second_displacement = overlap * first_mass / total_mass;
                 } else if first_can_move {
                     first_displacement = overlap;
                 } else if second_can_move {
@@ -82,43 +79,40 @@ fn separate_units(units: &mut [Unit]) {
                 }
 
                 if first_displacement > 0.0 {
-                    first.x = clamp(
-                        first.x - direction_x * first_displacement,
-                        first.radius,
-                        FIELD_WIDTH - first.radius,
+                    first.transform.x = clamp(
+                        first.transform.x - direction_x * first_displacement,
+                        first.collision.radius,
+                        FIELD_WIDTH - first.collision.radius,
                     );
-                    first.y = clamp(
-                        first.y - direction_y * first_displacement,
-                        first.radius,
-                        FIELD_HEIGHT - first.radius,
+                    first.transform.y = clamp(
+                        first.transform.y - direction_y * first_displacement,
+                        first.collision.radius,
+                        FIELD_HEIGHT - first.collision.radius,
                     );
                 }
 
                 if second_displacement > 0.0 {
-                    second.x = clamp(
-                        second.x + direction_x * second_displacement,
-                        second.radius,
-                        FIELD_WIDTH - second.radius,
+                    second.transform.x = clamp(
+                        second.transform.x + direction_x * second_displacement,
+                        second.collision.radius,
+                        FIELD_WIDTH - second.collision.radius,
                     );
-                    second.y = clamp(
-                        second.y + direction_y * second_displacement,
-                        second.radius,
-                        FIELD_HEIGHT - second.radius,
+                    second.transform.y = clamp(
+                        second.transform.y + direction_y * second_displacement,
+                        second.collision.radius,
+                        FIELD_HEIGHT - second.collision.radius,
                     );
                 }
-
-                units[first_index] = first;
-                units[second_index] = second;
             }
         }
     }
 }
 
-/// Pushes ground and air troops out of living towers (two passes).
 fn separate_units_from_towers(units: &mut [Unit], towers: &[Tower]) {
-    for _ in 0..2 {
+    for _iteration in 0..2 {
         for unit in units.iter_mut() {
-            if unit.is_building || unit.hp <= 0.0 || unit.appearance_delay > 0.0 {
+            if unit.is_building() || unit.health.hp <= 0.0 || unit.deployment.appearance_delay > 0.0
+            {
                 continue;
             }
 
@@ -127,10 +121,10 @@ fn separate_units_from_towers(units: &mut [Unit], towers: &[Tower]) {
                     continue;
                 }
 
-                let dx = unit.x - tower.x;
-                let dy = unit.y - tower.y;
+                let dx = unit.transform.x - tower.x;
+                let dy = unit.transform.y - tower.y;
                 let distance_squared = dx * dx + dy * dy;
-                let minimum_distance = unit.radius + tower.radius + 2.0;
+                let minimum_distance = unit.collision.radius + tower.radius + 2.0;
                 if distance_squared >= minimum_distance * minimum_distance {
                     continue;
                 }
@@ -146,22 +140,26 @@ fn separate_units_from_towers(units: &mut [Unit], towers: &[Tower]) {
                 };
                 let overlap = minimum_distance - distance;
 
-                unit.x = clamp(
-                    unit.x + direction_x * overlap,
-                    unit.radius,
-                    FIELD_WIDTH - unit.radius,
+                unit.transform.x = clamp(
+                    unit.transform.x + direction_x * overlap,
+                    unit.collision.radius,
+                    FIELD_WIDTH - unit.collision.radius,
                 );
-                unit.y = clamp(
-                    unit.y + direction_y * overlap,
-                    unit.radius,
-                    FIELD_HEIGHT - unit.radius,
+                unit.transform.y = clamp(
+                    unit.transform.y + direction_y * overlap,
+                    unit.collision.radius,
+                    FIELD_HEIGHT - unit.collision.radius,
                 );
             }
         }
     }
 }
 
-pub fn resolve_unit_collisions(units: &mut [Unit], towers: &[Tower]) {
-    separate_units(units);
-    separate_units_from_towers(units, towers);
+fn clamp(value: f64, minimum: f64, maximum: f64) -> f64 {
+    minimum.max(maximum.min(value))
+}
+
+pub fn resolve_unit_collisions(state: &mut GameState) {
+    separate_units(&mut state.units);
+    separate_units_from_towers(&mut state.units, &state.towers);
 }

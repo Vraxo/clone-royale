@@ -1,104 +1,118 @@
-//! Projectiles and visual effects (`src/game/projectiles.ts`, `effects.ts`).
-
-use super::health::{apply_area_damage, damage_target, AreaDamage};
-use super::state::GameState;
+use super::area_damage::{apply_area_damage, AreaDamage};
+use super::effects::{spawn_effect, NewEffect};
+use super::health::damage_target;
+use super::math::round;
+use super::scheduled_game_events::schedule_game_event;
 use super::types::{
-    CardId, EffectStyle, EntityId, GameEvent, Projectile, ProjectileSource, Side, UnitType,
+    CardId, EffectStyle, GameEvent, GameState, Projectile, ProjectileSource, Side, TargetKind,
+    UnitType,
 };
 
-/// Arrows deal three volleys; each one is announced by a scheduled event.
-pub const ARROW_VOLLEY_DELAYS: [f64; 3] = [0.0, 0.18, 0.36];
-/// Shortest flight time, so even point-blank shots are visible.
-pub const MIN_PROJECTILE_DURATION: f64 = 0.12;
+const ARROW_VOLLEY_DELAYS: [f64; 3] = [0.0, 0.18, 0.36];
 
-/// Everything needed to launch a projectile. Named fields keep call sites readable.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct NewProjectile {
-    pub side: Side,
-    pub x: f64,
-    pub y: f64,
-    pub target_id: Option<EntityId>,
-    pub target_x: f64,
-    pub target_y: f64,
-    pub damage: f64,
-    pub splash_radius: f64,
-    pub source: ProjectileSource,
-    pub duration: f64,
-    pub tower_damage_multiplier: f64,
+fn is_spell_from(source: ProjectileSource, card_id: CardId) -> bool {
+    matches!(source, ProjectileSource::Spell { card_id: source_card } if source_card == card_id)
 }
 
-pub fn add_projectile(state: &mut GameState, spec: NewProjectile) {
-    let id = state.allocate_id();
+#[allow(clippy::too_many_arguments)]
+pub fn add_projectile(
+    state: &mut GameState,
+    side: Side,
+    x: f64,
+    y: f64,
+    target_id: Option<u32>,
+    target_x: f64,
+    target_y: f64,
+    damage: f64,
+    splash_radius: f64,
+    source: ProjectileSource,
+    duration: f64,
+    tower_damage_multiplier: f64,
+) {
+    let id = state.next_id;
+    state.next_id += 1;
     state.projectiles.push(Projectile {
         id,
-        side: spec.side,
-        source: spec.source,
-        start_x: spec.x,
-        start_y: spec.y,
-        target_id: spec.target_id,
-        target_x: spec.target_x,
-        target_y: spec.target_y,
+        side,
+        source,
+        start_x: x,
+        start_y: y,
+        target_id,
+        target_x,
+        target_y,
         age: 0.0,
-        duration: spec.duration.max(MIN_PROJECTILE_DURATION),
-        damage: spec.damage,
-        splash_radius: spec.splash_radius,
-        tower_damage_multiplier: spec.tower_damage_multiplier,
+        duration: duration.max(0.12),
+        damage,
+        splash_radius,
+        tower_damage_multiplier,
     });
 }
 
-fn is_spell(source: ProjectileSource, card: CardId) -> bool {
-    source == ProjectileSource::Spell(card)
-}
-
 fn add_splash_effect(state: &mut GameState, projectile: &Projectile) {
-    let fireball = is_spell(projectile.source, CardId::Fireball);
-    let arrows = is_spell(projectile.source, CardId::Arrows);
-    let (lifetime, style) = if fireball {
-        (0.82, EffectStyle::Fireball)
-    } else if arrows {
-        (0.94, EffectStyle::Arrows)
-    } else {
-        (0.48, EffectStyle::Explosion)
-    };
-    state.spawn_effect(
-        projectile.target_x,
-        projectile.target_y,
-        lifetime,
-        projectile.splash_radius,
-        style,
-        Some(projectile.side),
+    let fireball = is_spell_from(projectile.source, CardId::Fireball);
+    let arrows = is_spell_from(projectile.source, CardId::Arrows);
+    spawn_effect(
+        state,
+        NewEffect {
+            x: projectile.target_x,
+            y: projectile.target_y,
+            lifetime: if fireball {
+                0.82
+            } else if arrows {
+                0.94
+            } else {
+                0.48
+            },
+            radius: projectile.splash_radius,
+            side: Some(projectile.side),
+            style: if fireball {
+                EffectStyle::Fireball
+            } else if arrows {
+                EffectStyle::Arrows
+            } else {
+                EffectStyle::Explosion
+            },
+        },
     );
 }
 
 fn add_direct_impact_effect(state: &mut GameState, projectile: &Projectile) {
-    let cannon = projectile.source == ProjectileSource::Unit(UnitType::Cannon);
-    let (lifetime, radius, style) = if cannon {
-        (0.34, 20.0, EffectStyle::CannonImpact)
-    } else {
-        (0.26, 13.0, EffectStyle::ArrowImpact)
-    };
-    state.spawn_effect(
-        projectile.target_x,
-        projectile.target_y,
-        lifetime,
-        radius,
-        style,
-        Some(projectile.side),
+    let cannon = projectile.source
+        == ProjectileSource::Unit {
+            unit_type: UnitType::Cannon,
+        };
+    spawn_effect(
+        state,
+        NewEffect {
+            x: projectile.target_x,
+            y: projectile.target_y,
+            lifetime: if cannon { 0.34 } else { 0.26 },
+            radius: if cannon { 20.0 } else { 13.0 },
+            side: Some(projectile.side),
+            style: if cannon {
+                EffectStyle::CannonImpact
+            } else {
+                EffectStyle::ArrowImpact
+            },
+        },
     );
 }
 
 fn emit_impact_events(state: &mut GameState, projectile: &Projectile) {
-    if is_spell(projectile.source, CardId::Fireball) {
-        state.push_simulation_event(GameEvent::SpellExploded {
+    if is_spell_from(projectile.source, CardId::Fireball) {
+        state.simulation_events.push(GameEvent::SpellExploded {
+            spell: CardId::Fireball,
             side: projectile.side,
         });
     }
 
-    if is_spell(projectile.source, CardId::Arrows) {
-        for (volley_index, delay) in ARROW_VOLLEY_DELAYS.iter().enumerate() {
-            state.schedule_event(
-                *delay,
+    if is_spell_from(projectile.source, CardId::Arrows) {
+        for (volley_index, delay) in ARROW_VOLLEY_DELAYS.into_iter().enumerate() {
+            schedule_game_event(
+                state,
+                delay,
                 GameEvent::ProjectileVolleyLanded {
+                    spell: CardId::Arrows,
                     volley_index: volley_index as u8,
                 },
             );
@@ -106,10 +120,10 @@ fn emit_impact_events(state: &mut GameState, projectile: &Projectile) {
     }
 }
 
-/// Advances every projectile. Splash projectiles damage an area on landing;
-/// direct projectiles damage their target.
 pub fn update_projectiles(state: &mut GameState, dt: f64) {
-    for index in (0..state.projectiles.len()).rev() {
+    let mut index = state.projectiles.len();
+    while index > 0 {
+        index -= 1;
         state.projectiles[index].age += dt;
         let projectile = state.projectiles[index];
 
@@ -128,7 +142,7 @@ pub fn update_projectiles(state: &mut GameState, dt: f64) {
                     y: projectile.target_y,
                     radius: projectile.splash_radius,
                     unit_damage: projectile.damage,
-                    tower_damage: (projectile.damage * projectile.tower_damage_multiplier).round(),
+                    tower_damage: round(projectile.damage * projectile.tower_damage_multiplier),
                     skip_air_troops: false,
                     stun_duration: None,
                 },
@@ -136,22 +150,17 @@ pub fn update_projectiles(state: &mut GameState, dt: f64) {
             add_splash_effect(state, &projectile);
         } else if let Some(target_id) = projectile.target_id {
             add_direct_impact_effect(state, &projectile);
+            let unit_target = state.units.iter().find(|unit| unit.id == target_id);
+            let tower_target = state.towers.iter().find(|tower| tower.id == target_id);
 
-            let unit_hp = state
-                .unit_index(target_id)
-                .map(|unit_index| state.units[unit_index].hp);
-            let tower_hp = state
-                .tower_index(target_id)
-                .map(|tower_index| state.towers[tower_index].hp);
-
-            if unit_hp.map_or(false, |hp| hp > projectile.damage) {
-                state.push_simulation_event(GameEvent::ProjectileHit {
-                    target_is_unit: true,
+            if unit_target.is_some_and(|unit| unit.health.hp > projectile.damage) {
+                state.simulation_events.push(GameEvent::ProjectileHit {
+                    target_kind: TargetKind::Unit,
                     side: projectile.side,
                 });
-            } else if tower_hp.map_or(false, |hp| hp > projectile.damage) {
-                state.push_simulation_event(GameEvent::ProjectileHit {
-                    target_is_unit: false,
+            } else if tower_target.is_some_and(|tower| tower.hp > projectile.damage) {
+                state.simulation_events.push(GameEvent::ProjectileHit {
+                    target_kind: TargetKind::Tower,
                     side: projectile.side,
                 });
             }
@@ -161,12 +170,4 @@ pub fn update_projectiles(state: &mut GameState, dt: f64) {
 
         state.projectiles.remove(index);
     }
-}
-
-/// Ages visual effects and drops the expired ones.
-pub fn update_effects(state: &mut GameState, dt: f64) {
-    for effect in state.effects.iter_mut() {
-        effect.age += dt;
-    }
-    state.effects.retain(|effect| effect.age < effect.lifetime);
 }

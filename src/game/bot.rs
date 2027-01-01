@@ -1,11 +1,8 @@
-//! The opponent AI (`src/game/bot.ts`). Reacts to threats first, then plays by
-//! priority. Decisions are pure: the caller applies them with `play_card`.
-
-use super::cards::card_def;
-use super::constants::{lane_for_x, lane_x};
-use super::state::GameState;
-use super::targeting::distance;
-use super::types::{CardId, Lane, Side, Unit};
+use super::cards::card_by_id;
+use super::math::hypot;
+use super::state::{lane_for_point, other_side, LANE_X};
+use super::targets::distance_between;
+use super::types::{CardDefinition, CardDefinitionBase, CardId, GameState, Lane, Side, Unit};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BotDecision {
@@ -15,58 +12,52 @@ pub struct BotDecision {
     pub target_y: Option<f64>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Cluster {
+fn is_on_own_half(unit: &Unit, side: Side) -> bool {
+    if side == Side::Blue {
+        unit.transform.y > 480.0
+    } else {
+        unit.transform.y < 480.0
+    }
+}
+
+struct EnemyCluster {
     x: f64,
     y: f64,
     count: usize,
 }
 
-/// The midline between the two halves. Threats past it are on the bot's own half.
-const HALF_LINE_Y: f64 = 480.0;
-
-fn is_on_own_half(unit: &Unit, side: Side) -> bool {
-    match side {
-        Side::Blue => unit.y > HALF_LINE_Y,
-        Side::Red => unit.y < HALF_LINE_Y,
-    }
-}
-
-/// The densest group of enemies around any single member, with their centroid.
-fn best_enemy_cluster(enemies: &[Unit], radius: f64) -> Option<Cluster> {
-    let mut best: Option<Cluster> = None;
+fn best_enemy_cluster(enemies: &[&Unit], radius: f64) -> Option<EnemyCluster> {
+    let mut best: Option<EnemyCluster> = None;
 
     for candidate in enemies {
         let nearby: Vec<&Unit> = enemies
             .iter()
-            .filter(|unit| distance(unit.x, unit.y, candidate.x, candidate.y) <= radius)
+            .copied()
+            .filter(|unit| distance_between(unit.transform, candidate.transform) <= radius)
             .collect();
-        let count = nearby.len();
-
-        let improves = match best {
-            None => true,
-            Some(current) => count > current.count,
-        };
-        if improves {
-            let total = count as f64;
-            let x = nearby.iter().map(|unit| unit.x).sum::<f64>() / total;
-            let y = nearby.iter().map(|unit| unit.y).sum::<f64>() / total;
-            best = Some(Cluster { x, y, count });
+        if best.as_ref().is_none_or(|best| nearby.len() > best.count) {
+            let count = nearby.len() as f64;
+            let x = nearby.iter().fold(0.0, |sum, unit| sum + unit.transform.x) / count;
+            let y = nearby.iter().fold(0.0, |sum, unit| sum + unit.transform.y) / count;
+            best = Some(EnemyCluster {
+                x,
+                y,
+                count: nearby.len(),
+            });
         }
     }
 
     best
 }
 
-/// The lane with fewer friendly troops, breaking ties by time and side.
 fn choose_lane(state: &GameState, side: Side) -> Lane {
-    let friendly: Vec<&Unit> = state
+    let friendly = state
         .units
         .iter()
-        .filter(|unit| unit.side == side && !unit.is_building)
-        .collect();
-    let left_count = friendly.iter().filter(|unit| unit.lane == Lane::Left).count();
-    let right_count = friendly.len() - left_count;
+        .filter(|unit| unit.side == side && unit.is_troop());
+    let friendly_count = friendly.clone().count();
+    let left_count = friendly.filter(|unit| unit.lane == Lane::Left).count();
+    let right_count = friendly_count - left_count;
 
     if left_count != right_count {
         return if left_count < right_count {
@@ -76,110 +67,125 @@ fn choose_lane(state: &GameState, side: Side) -> Lane {
         };
     }
 
-    let offset: i64 = if side == Side::Blue { 0 } else { 1 };
-    let slot = (state.time / 5.0).floor() as i64 + offset;
-    if slot.rem_euclid(2) == 0 {
+    let bucket = (state.time / 5.0 + if side == Side::Blue { 0.0 } else { 1.0 }).floor();
+    if bucket % 2.0 == 0.0 {
         Lane::Left
     } else {
         Lane::Right
     }
 }
 
-/// Picks the bot's next play, if it can afford one.
 #[must_use]
 pub fn choose_bot_action(state: &GameState, side: Side) -> Option<BotDecision> {
-    let own = state.side(side);
-    let enemy_side = side.other();
-
-    let enemies: Vec<Unit> = state
+    let own = &state.sides[side];
+    let enemy_side = other_side(side);
+    let enemies: Vec<&Unit> = state
         .units
         .iter()
-        .filter(|unit| unit.side == enemy_side && !unit.is_building && unit.deploy_remaining <= 0.0)
-        .copied()
+        .filter(|unit| {
+            unit.side == enemy_side && unit.is_troop() && unit.deployment.remaining <= 0.0
+        })
         .collect();
-    let threats: Vec<Unit> = enemies
+    let threats: Vec<&Unit> = enemies
         .iter()
+        .copied()
         .filter(|unit| is_on_own_half(unit, side))
-        .copied()
         .collect();
-    let own_troops: Vec<Unit> = state
+    let own_troops: Vec<&Unit> = state
         .units
         .iter()
-        .filter(|unit| unit.side == side && !unit.is_building && unit.deploy_remaining <= 0.0)
-        .copied()
+        .filter(|unit| unit.side == side && unit.is_troop() && unit.deployment.remaining <= 0.0)
         .collect();
-
     let affordable: Vec<CardId> = own
         .hand
         .iter()
-        .filter(|card| card_def(**card).cost <= own.elixir)
         .copied()
+        .filter(|card_id| f64::from(card_by_id(*card_id).cost()) <= own.elixir)
         .collect();
-    let has = |card: CardId| affordable.contains(&card);
+    let has = |card_id: CardId| affordable.contains(&card_id);
+    let default_lane = choose_lane(state, side);
 
     if affordable.is_empty() {
         return None;
     }
 
-    let default_lane = choose_lane(state, side);
+    let spell_at = |card_id: CardId, x: f64, y: f64| BotDecision {
+        card_id,
+        lane: lane_for_point(x),
+        target_x: Some(x),
+        target_y: Some(y),
+    };
+    let troop_in = |card_id: CardId, lane: Lane| BotDecision {
+        card_id,
+        lane,
+        target_x: None,
+        target_y: None,
+    };
 
-    let swarm: Vec<Unit> = threats
+    let swarm: Vec<&Unit> = threats
         .iter()
-        .filter(|unit| unit.card_id == CardId::SkeletonArmy)
         .copied()
+        .filter(|unit| unit.card_id == CardId::SkeletonArmy)
         .collect();
-
-    // Reactions to threats come first.
-    if has(CardId::Arrows) {
-        if let Some(cluster) = best_enemy_cluster(&swarm, 150.0) {
-            if cluster.count >= 5 {
-                return Some(spell_at(CardId::Arrows, cluster));
-            }
+    if let Some(arrows_cluster) = best_enemy_cluster(&swarm, 150.0) {
+        if has(CardId::Arrows) && arrows_cluster.count >= 5 {
+            return Some(spell_at(CardId::Arrows, arrows_cluster.x, arrows_cluster.y));
         }
     }
 
-    if has(CardId::Zap) {
-        if let Some(cluster) = best_enemy_cluster(&threats, 92.0) {
-            if cluster.count >= 2 {
-                return Some(spell_at(CardId::Zap, cluster));
-            }
+    if let Some(zap_cluster) = best_enemy_cluster(&threats, 92.0) {
+        if has(CardId::Zap) && zap_cluster.count >= 2 {
+            return Some(spell_at(CardId::Zap, zap_cluster.x, zap_cluster.y));
         }
     }
 
-    if has(CardId::Fireball) {
-        if let Some(cluster) = best_enemy_cluster(&threats, 92.0) {
-            if cluster.count >= 3 {
-                return Some(spell_at(CardId::Fireball, cluster));
-            }
+    if let Some(fireball_cluster) = best_enemy_cluster(&threats, 92.0) {
+        if has(CardId::Fireball) && fireball_cluster.count >= 3 {
+            return Some(spell_at(
+                CardId::Fireball,
+                fireball_cluster.x,
+                fireball_cluster.y,
+            ));
         }
     }
 
-    if has(CardId::Valkyrie) {
-        if let Some(cluster) = best_enemy_cluster(&threats, 82.0) {
-            if cluster.count >= 3 {
-                return Some(spell_at(CardId::Valkyrie, cluster));
-            }
+    if let Some(valkyrie_cluster) = best_enemy_cluster(&threats, 82.0) {
+        if has(CardId::Valkyrie) && valkyrie_cluster.count >= 3 {
+            return Some(spell_at(
+                CardId::Valkyrie,
+                valkyrie_cluster.x,
+                valkyrie_cluster.y,
+            ));
         }
     }
 
-    let enemy_giant = threats.iter().find(|unit| unit.card_id == CardId::Giant);
-    if let Some(giant) = enemy_giant {
+    let enemy_giant = threats
+        .iter()
+        .copied()
+        .find(|unit| unit.card_id == CardId::Giant);
+    if let Some(enemy_giant) = enemy_giant {
         if has(CardId::MiniPekka) {
-            return Some(troop_in(CardId::MiniPekka, giant.lane));
+            return Some(troop_in(CardId::MiniPekka, enemy_giant.lane));
         }
     }
 
-    let enemy_tank = threats.iter().find(|unit| unit.hp > 650.0);
-    if let Some(tank) = enemy_tank {
+    let enemy_tank = threats.iter().copied().find(|unit| unit.health.hp > 650.0);
+    if let Some(enemy_tank) = enemy_tank {
         if has(CardId::Knight) && !has(CardId::MiniPekka) {
-            return Some(troop_in(CardId::Knight, tank.lane));
+            return Some(troop_in(CardId::Knight, enemy_tank.lane));
         }
     }
 
     if threats.len() >= 3 && has(CardId::Cannon) {
-        let left_threats = threats.iter().filter(|unit| unit.lane == Lane::Left).count();
-        let right_threats = threats.iter().filter(|unit| unit.lane == Lane::Right).count();
-        let lane = if left_threats >= right_threats {
+        let left = threats
+            .iter()
+            .filter(|unit| unit.lane == Lane::Left)
+            .count();
+        let right = threats
+            .iter()
+            .filter(|unit| unit.lane == Lane::Right)
+            .count();
+        let lane = if left >= right {
             Lane::Left
         } else {
             Lane::Right
@@ -188,23 +194,20 @@ pub fn choose_bot_action(state: &GameState, side: Side) -> Option<BotDecision> {
     }
 
     if (swarm.len() >= 3 || threats.len() >= 4) && has(CardId::BabyDragon) {
-        let lane = match best_enemy_cluster(&threats, 130.0) {
-            Some(cluster) => lane_for_x(cluster.x),
-            None => default_lane,
-        };
+        let cluster = best_enemy_cluster(&threats, 130.0);
+        let lane = cluster.map_or(default_lane, |cluster| lane_for_point(cluster.x));
         return Some(troop_in(CardId::BabyDragon, lane));
     }
 
-    let (tank_x, tank_y) = match enemy_tank {
-        Some(tank) => (tank.x, tank.y),
-        None => (0.0, 0.0),
-    };
+    let tank_x = enemy_tank.map_or(0.0, |unit| unit.transform.x);
+    let tank_y = enemy_tank.map_or(0.0, |unit| unit.transform.y);
     let friendly_splash_nearby = own_troops.iter().any(|unit| {
-        unit.splash_radius > 0.0 && distance(unit.x, unit.y, tank_x, tank_y) < 180.0
+        unit.combat.splash_radius > 0.0
+            && hypot(unit.transform.x - tank_x, unit.transform.y - tank_y) < 180.0
     });
-    if let Some(tank) = enemy_tank {
+    if let Some(enemy_tank) = enemy_tank {
         if !friendly_splash_nearby && has(CardId::SkeletonArmy) {
-            return Some(troop_in(CardId::SkeletonArmy, tank.lane));
+            return Some(troop_in(CardId::SkeletonArmy, enemy_tank.lane));
         }
     }
 
@@ -224,7 +227,7 @@ pub fn choose_bot_action(state: &GameState, side: Side) -> Option<BotDecision> {
         return Some(troop_in(CardId::Archers, default_lane));
     }
 
-    let priority = [
+    const PRIORITY: [CardId; 11] = [
         CardId::MiniPekka,
         CardId::Valkyrie,
         CardId::Knight,
@@ -237,46 +240,20 @@ pub fn choose_bot_action(state: &GameState, side: Side) -> Option<BotDecision> {
         CardId::Arrows,
         CardId::Zap,
     ];
-    let card_id = priority.iter().copied().find(|candidate| has(*candidate))?;
+    let card_id = PRIORITY.into_iter().find(|candidate| has(*candidate))?;
 
-    let card = card_def(card_id);
-    let cluster = if card.is_spell() {
-        let radius = card.spell().map_or(0.0, |spell| spell.radius);
-        best_enemy_cluster(&threats, radius)
-    } else {
-        None
+    let cluster = match card_by_id(card_id) {
+        CardDefinition::Spell(card) => best_enemy_cluster(&threats, card.effect.radius),
+        CardDefinition::Troop(_) | CardDefinition::Building(_) => None,
     };
 
-    match cluster {
-        Some(cluster) => Some(BotDecision {
-            card_id,
-            lane: lane_for_x(cluster.x),
-            target_x: Some(cluster.x),
-            target_y: Some(cluster.y),
-        }),
-        None => Some(BotDecision {
+    Some(match cluster {
+        Some(cluster) => spell_at(card_id, cluster.x, cluster.y),
+        None => BotDecision {
             card_id,
             lane: default_lane,
-            target_x: Some(lane_x(default_lane)),
+            target_x: Some(LANE_X[default_lane]),
             target_y: None,
-        }),
-    }
-}
-
-fn spell_at(card_id: CardId, cluster: Cluster) -> BotDecision {
-    BotDecision {
-        card_id,
-        lane: lane_for_x(cluster.x),
-        target_x: Some(cluster.x),
-        target_y: Some(cluster.y),
-    }
-}
-
-fn troop_in(card_id: CardId, lane: Lane) -> BotDecision {
-    BotDecision {
-        card_id,
-        lane,
-        target_x: None,
-        target_y: None,
-    }
+        },
+    })
 }

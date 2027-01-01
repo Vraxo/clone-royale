@@ -1,42 +1,39 @@
-//! Deterministic battle core. No rendering, input, or I/O lives here: the
-//! front end reads `GameState` and forwards player intent through `play_card`.
+//! The deterministic battle core: a file-for-file port of the TypeScript
+//! `src/game` directory.
 //!
-//! Module map (TypeScript original in parentheses):
-//! - `types`, `constants`, `cards`, `formation`: data and rules (`types/*`, `state.ts`, `cards.ts`, `formation.ts`)
-//! - `targeting`, `movement`, `collision`: spatial queries and motion (`targeting.ts`, `movement.ts`, `collision.ts`)
-//! - `combat`, `tower_combat`, `health`, `projectiles`: fighting (`combat.ts`, `towerCombat.ts`, `health.ts`, `projectiles.ts`)
-//! - `deployment`, `placement`: playing cards (`deployment.ts`, `placement.ts`)
-//! - `bot`: the AI opponent (`bot.ts`)
-//! - `simulation`: match loop, phases, and win conditions (`simulation.ts`)
-//! - `history`, `replay`: rewind and replays (`history.ts`, `replay*.ts`)
+//! Nothing here knows about Bevy, windows, audio or the network. Hosts create a
+//! match with [`simulation::create_game`], advance it with
+//! [`simulation::step_game`], and react to the typed facts it leaves in
+//! `GameState::simulation_events` (sound, animation) and `GameState::events`
+//! (the battle feed).
 
+pub mod area_damage;
 pub mod bot;
 pub mod cards;
 pub mod collision;
 pub mod combat;
-pub mod constants;
 pub mod deployment;
+pub mod effects;
 pub mod formation;
 pub mod health;
 pub mod history;
+pub mod lifetime;
+pub mod match_rules;
+pub mod math;
 pub mod movement;
 pub mod placement;
 pub mod projectiles;
 pub mod replay;
+pub mod replay_playback;
+pub mod replay_recording;
+pub mod scheduled_game_events;
 pub mod simulation;
+pub mod spells;
 pub mod state;
 pub mod targeting;
+pub mod targets;
 pub mod tower_combat;
 pub mod types;
-
-pub use bot::{choose_bot_action, BotDecision};
-pub use cards::{card_def, CardDef, CardKind, SpellEffect, UnitDef, STARTER_DECK};
-pub use constants::*;
-pub use deployment::{play_card, Play};
-pub use formation::{formation_offsets, FormationOffset};
-pub use history::GameHistory;
-pub use placement::{can_place_card, ground_deployment_zones, DeploymentZone};
-pub use replay::{BattleReplay, ReplayAction, ReplayMode, ReplayPlayer, ReplayRecorder};
-pub use simulation::{create_game, crown_count, hud_crown_count, step_game, DEFAULT_SEED};
-pub use state::GameState;
-pub use types::*;
+pub mod unit_attacks;
+pub mod unit_deployment;
+pub mod unit_movement_events;
