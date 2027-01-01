@@ -144,16 +144,13 @@ original's style sheets give (`tools/golden/page-styles.mjs`).
 
 Written and compiled, and never seen in a picture:
 
-- The top bar on pages up to 640 px wide. The original has one set of rules
-  for such a page in portrait and another in landscape; the port now has both.
-- The battle screen at phone size since the page was reworked, the game menu
-  scrolled to its end, the home screen on a low page (1280x650), the replay
-  library at 1280x720 and its empty state.
+- The top bar on pages up to 640 px wide that are wider than high. The
+  original has one set of rules for a narrow page in portrait and another in
+  landscape; the port has both, and only portrait was looked at.
+- The game menu scrolled to its end, the home screen on a low page
+  (1280x650), the replay library at 1280x720 and its empty state.
 - The overlay shown while a battle starts (`#battle-preparation`): picture
   mode has no step that stops there.
-
-Checks not made: Clippy ran on the library without the `app` feature, never
-on `src/host` and `src/game_main.rs`.
 
 ## Names that exist only in Rust
 

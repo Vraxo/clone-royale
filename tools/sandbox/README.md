@@ -5,16 +5,22 @@ as usual there.
 
 These scripts exist because the port was developed in a sandbox that can reach
 GitHub, npm and PyPI but not crates.io, rustup, a GPU or a sound card. They
-rebuild that environment from nothing in a few minutes, so that the checks in
-`MIGRATION.md` can be repeated there.
+rebuild that environment from nothing in about ten minutes, so that the checks
+in `MIGRATION.md` can be repeated there. The first build of the Bevy binary
+takes about as long again.
 
 ```sh
 tools/sandbox/bootstrap.sh          # compiler, crate sources, run-time libraries
 . tools/sandbox/env.sh
 cargov test --no-default-features   # the game core and the battle screen's logic
 cargob build -j 2                   # the Bevy binary
+LD_LIBRARY_PATH=$TC/syslib cargob test -j 2   # every test, the Bevy parts included
 env $CR_RUN_ENV "$TC/target-build/debug/clone-royale" --screenshot /tmp/battle.png --ticks 600
 ```
+
+The test programs built with Bevy load `libasound` when they start. Here that
+library is not installed but unpacked under `$TC/syslib`, hence the
+`LD_LIBRARY_PATH`; without it they end with exit code 127.
 
 ## Taking pictures
 
