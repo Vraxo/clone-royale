@@ -1,27 +1,60 @@
 [package]
-name = "cloneroyale"
+name = "clone-royale"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.85"
-description = "CloneRoyale: a real-time card battler built with Bevy"
+description = "Clone Royale: a real-time card battler built with Bevy"
 publish = false
+default-run = "clone-royale"
 
 [lib]
-name = "cloneroyale"
+name = "clone_royale"
 path = "src/lib.rs"
 
 [[bin]]
-name = "cloneroyale"
+name = "clone-royale"
 path = "src/main.rs"
+required-features = ["app"]
 
 [features]
 default = ["app"]
-# Enables the Bevy front end. The game core builds and tests without it.
+# Enables the Bevy front end. The game core builds and tests without it:
+#   cargo test --no-default-features
 app = ["dep:bevy"]
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
-bevy = { version = "0.16", optional = true }
+# float_roundtrip: replay files store deployment coordinates; they must parse to
+# exactly the doubles that were written or playback drifts.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[dependencies.bevy]
+version = "0.16"
+optional = true
+default-features = false
+features = [
+  "std",
+  "async_executor",
+  "multi_threaded",
+  "bevy_asset",
+  "bevy_audio",
+  "bevy_color",
+  "bevy_core_pipeline",
+  "bevy_log",
+  "bevy_pbr",
+  "bevy_render",
+  "bevy_sprite",
+  "bevy_state",
+  "bevy_text",
+  "bevy_ui",
+  "bevy_window",
+  "bevy_winit",
+  "default_font",
+  "png",
+  "vorbis",
+  "x11",
+  "webgl2",
+]
 
 [profile.dev]
 opt-level = 1
