@@ -96,10 +96,21 @@ The page:
 - The home screen's navigation therefore has three buttons where the original
   has five. Each keeps the width its column has in the original's grid, and
   the three are centred as a group.
-- Sizes that depend on the window (`@media` rules) are ported for the home
-  screen, the replay library, the top bar and the battle HUD. For the replay
-  controls, the result panel and the game menu they are not: see "Unfinished"
-  below.
+- Sizes that depend on the window (`@media` rules) are ported for every part
+  of the page the port has. The home screen and the replay library are built
+  again when the page crosses one of the original's limits; the parts of the
+  battle page (replay controls, result panel, game menu) carry their rules
+  with them (`Media`, see the names below). The limits are tested in
+  `src/host/page.rs`.
+- On pages narrower than about 490 px the top bar's buttons cover the right
+  part of the clock. The original's rules give that geometry too: the clock
+  is 100 px wide in the middle of the page, and the three controls, about
+  180 px, stand at the right edge above it. With this program's wider font
+  they reach a few pixels further. Not confirmed with a picture of the
+  original.
+- `assets/cards/valkyrie.png` is the original's `public/cards/valkyre.png`
+  under the name the code asks for (`/cards/valkyrie.png`). The starter deck
+  does not hold the card, so neither program draws it in a hand.
 - The replay speed `<select>` is a button that goes through its four speeds.
 - Range inputs are drawn one way; each browser draws its own.
 
@@ -120,37 +131,36 @@ The 3D scene:
 
 ## Unfinished
 
-Known faults of the page, none of them fixed yet. The values are the ones the
-original's style sheets give (`tools/golden/page-styles.mjs`).
+The page's known faults against the original's style sheets are fixed: the
+replay controls, the result panel and the game menu now follow the original's
+`@media` rules (`tools/golden/page-styles.mjs` gave the values), and each was
+looked at in a picture at a size on each side of its limits. What is left:
 
-- Replay controls. "BATTLE REPLAY" and "SPEED" are drawn in the sans font at
-  16 px in `#f5e5bf`. The original has Supercell Magic 10 px in `#f5d77e` for
-  the first and sans 9 px, weight 900, in `#9ebbd0` for the second, 6 px from
-  the speed button. On pages up to 480 px wide the original moves the panel
-  6 px from the edges with 9 px of padding, makes its buttons smaller (9 px
-  text, at least 30 px high, padding 4 px 7 px) and puts the bottom row's
-  items 7 px apart; the port does not.
-- Result panel. On pages up to 640 px wide that are higher than wide the
-  original uses 18 px around the panel, corners of 16 px, padding 22 px 19 px,
-  a width of at most 320 px and a "Play again" button at least 46 px high.
-  The port keeps the wide values (24, 13, 23, 300, 40).
-- Game menu. The port keeps the wide values at every size. The original, up
-  to 640 px: width `min(430px, 100vw - 24px)` in player mode, height at most
-  `100dvh - 28px`, sliders 22 px high in portrait, the feed's lines 5 px
-  apart and its section without a minimum height, a 1 px line to the right of
-  each statistics section and a 1 px line under the second. Up to 820 px:
-  footer padding 11 px 14 px. Up to 420 px: feed text 11 px. Up to 390 px:
-  sections padded 10 px, sound controls 11 px apart.
+- No part of the page has been compared with a picture of the original. The
+  values come from the original's style sheets; how a browser lays them out
+  was reasoned, not seen.
+- The style-sheet tool knows nothing of a browser's own defaults (`<strong>`
+  is bold, a range input's size). Where they matter the port follows them by
+  hand.
+- One state of the overlay shown while a battle starts was seen (12 %), and
+  only because picture mode can hold it there (`--hold-preparation`); the
+  program itself is through with the overlay within the frame of the click.
+- The game menu's panel has no rule of its own for the replay library, where
+  the original hides it (`visibility: hidden`). It cannot be seen there: the
+  menu is closed when the library opens (`open_replay_library`, as
+  `replayLibrary.ts` does), and nothing under the library can be pressed.
+- Picture mode ended once in a segmentation fault after its picture was
+  written (see `tools/sandbox/README.md`). Not reproduced, cause not found.
 
-Written and compiled, and never seen in a picture:
-
-- The top bar on pages up to 640 px wide that are wider than high. The
-  original has one set of rules for a narrow page in portrait and another in
-  landscape; the port has both, and only portrait was looked at.
-- The game menu scrolled to its end, the home screen on a low page
-  (1280x650), the replay library at 1280x720 and its empty state.
-- The overlay shown while a battle starts (`#battle-preparation`): picture
-  mode has no step that stops there.
+Sizes at which each part was seen in a picture and read against the style
+sheets: battle at 1280x720, 540x960, 400x800, 380x700 and 600x400; result
+panel at 1280x720 and 540x960; replay controls at 1280x720 and 400x800; game
+menu at 1280x720 (both modes, also scrolled to its end), 540x960, 380x700 and
+600x400; home at 1280x720, 1280x650, 540x960 and 400x800; replay library at
+1280x720 (one row and empty), 540x960 and 400x800; the overlay of a starting
+battle at 1280x720 and 400x800. The pictures of the home screen and the
+library at 540x960 and 400x800 are older than the last changes to the page,
+which do not touch those two screens.
 
 ## Names that exist only in Rust
 
@@ -168,6 +178,33 @@ Written and compiled, and never seen in a picture:
   `HoldControl`, `BattleInput`, `GameNavigation`, `HomeButton`,
   `DeveloperMode`, `ReplayLibrary`, `ReplayRow`, `Game`, `GameOptions`,
   `ScriptAction`, `PagePointer`.
+- The page (`src/host/page.rs`), which the original writes as HTML and CSS:
+  - `Control` names an element that can be pressed, after its id in the
+    original; `Control::from_element_id` finds one by that id.
+  - `ShownWhen` is an element's `hidden` attribute or `display: none`;
+    `Readout` a text the program writes; `HudPart`, `TopbarPart` and
+    `MenuPart` elements whose box depends on the game's state.
+  - `@media` rules. `PageWidth` (wide, up to 760 px, up to 420 px) with
+    `HomeSizes` and `ReplaysSizes` hold the sizes of the home screen and the
+    replay library, which `sync_sized_screens` builds again when the page
+    crosses a limit. `TopbarWidth` (wide, narrow in landscape, narrow in
+    portrait) does the same for the top bar in `sync_topbar`. `Media` is a
+    rule written beside the element it belongs to: a function from the
+    page's size to the values in `MediaStyle`, which `sync_media` applies.
+    `narrow_portrait` is `(max-width: 640px) and (orientation: portrait)`.
+  - `z-index`. The layers are the original's numbers, as `GlobalZIndex`:
+    result panel 5, top bar 10, the veil under the open game menu 11, the
+    game menu 12, home screen 20, replay controls 24, replay library 28, the
+    overlay of a starting battle 2000. `GameMenuLayer` marks the game menu,
+    which `sync_game_menu` lifts to 24 on the home screen
+    (`body[data-screen="home"] .control-panel`): "Main menu" leaves the menu
+    open, and it then lies over the home screen without its veil, as in the
+    original.
+  - `GradientFill` and `Gradient` draw `linear-gradient(...)`, `CardCharge`
+    the shade over a card that is not paid for; Bevy's page has neither.
+- Picture mode (`src/game_main.rs`, `src/main.rs`): `ScriptAction::Ticks`,
+  `Tap`, `Press`, `Key`, `Wait`, `Scroll`, `HoldPreparation`, one per
+  command-line step.
 - Functions: `parse_battle_replay`, `with_environment`, `unlock_audio`,
   `voice_ended`, `loaded_metadata`, `notice_timeout`, `set_hand_card_rect`,
   `accumulate`, `take_step`, `HoldControl::tick`,
@@ -199,14 +236,21 @@ clone-royale --screenshot battle.png --size 540x960 --ticks 300
 clone-royale --screenshot menu.png --dev --ticks 90 --press game-menu-toggle --scroll 640,360,400
 clone-royale --screenshot replay.png --ticks 1400 --press watch-replay
 clone-royale --screenshot home.png --home
+clone-royale --screenshot starting.png --home --hold-preparation --press menu-play
 ```
 
 `--press` takes a control's element id in the original and presses the middle
 of that control, wherever the layout put it. If the control is not on the page
 or something covers it, the program stops with exit code 3 and writes no
-picture. `--tap X,Y` presses a point. The program leaves picture mode through
-`std::process::exit`: under a software renderer Bevy's ordinary shutdown does
-not end cleanly.
+picture. `--tap X,Y` presses a point. `--hold-preparation` keeps a battle that
+is started afterwards in its first state, so that the overlay shown meanwhile
+can be pictured.
+
+A picture of the replay library shows when it was made: a finished replay is
+stamped with the system's time, as in the original, also in picture mode.
+
+The program leaves picture mode through `std::process::exit`: under a software
+renderer Bevy's ordinary shutdown does not end cleanly.
 
 ## How this was built
 

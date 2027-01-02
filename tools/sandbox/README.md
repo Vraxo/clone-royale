@@ -31,9 +31,19 @@ draws with a software renderer (one to two minutes each):
 tools/sandbox/shot.sh battle --ticks 600                 # -> /tmp/shots/battle.png and battle.log
 tools/sandbox/shot.sh menu --dev --ticks 90 --press game-menu-toggle
 tools/sandbox/shot.sh home540 --size 540x960 --home
+tools/sandbox/shot.sh starting --home --hold-preparation --press menu-play
 tools/sandbox/crop.py /tmp/shots/menu.png /tmp/shots/menu-top.png 400,0,480,120 4
 tools/sandbox/crop.py /tmp/shots/home540.png --pixel 270,900
 ```
+
+One run so far ended with a segmentation fault after its picture was written
+(a battle at 600x400, one of eighteen pictures taken in a row; `shot.sh`
+printed `exit 139` and `picture written`, and the picture was whole). The
+cause was not found. A likely one is the exit handlers of the software
+renderer running while its threads still work: the program leaves picture mode
+through `std::process::exit`. Leaving through `_exit` instead was tried: 30
+runs in a row ended cleanly, which proves nothing for a fault that rare, and
+it needs `unsafe` and a direct dependency on `libc`, so it was not kept.
 
 `shot.sh NAME` passes everything after the name to the program
 (`clone-royale --help` lists the steps), prints how the program ended and
@@ -71,3 +81,9 @@ and records where each one came from in `provenance.json`:
 
 `Cargo.lock` itself was resolved against the real crates.io index (over its git
 mirror) and is used with `--locked` throughout.
+
+`provenance.json` describes the last bootstrap. A `vendor-files` entry names
+the repository, the commit and the directory the files were found at; when
+such a repository has moved on, the next bootstrap finds the same directory
+at the newer commit, hashes the files again and records that commit. The file
+then shows as changed although no crate did.

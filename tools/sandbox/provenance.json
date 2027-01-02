@@ -305,11 +305,11 @@
   "kind": "crate-sha256"
  },
  "bitflags@2.13.4": {
-  "from": "The-last-signal-project/The-last-signal-@2e10bbe2e499:server_rust/vendor/bitflags",
+  "from": "The-last-signal-project/The-last-signal-@444149fa209b:server_rust/vendor/bitflags",
   "kind": "vendor-files"
  },
  "blake3@1.8.9": {
-  "from": "LunarWingOrg/lunarwing2@db6d230c128e:ic/vendor/blake3",
+  "from": "LunarWingOrg/lunarwing2@e7ace9639ba7:ic/vendor/blake3",
   "kind": "vendor-files"
  },
  "block2@0.5.1": {
@@ -357,7 +357,7 @@
   "kind": "crate-sha256"
  },
  "cc@1.16.0": {
-  "from": "LunarWingOrg/lunarwing2@db6d230c128e:ic/vendor/cc",
+  "from": "LunarWingOrg/lunarwing2@e7ace9639ba7:ic/vendor/cc",
   "kind": "vendor-files"
  },
  "cesu8@1.1.0": {
@@ -408,7 +408,7 @@
   "kind": "vendor-files"
  },
  "constant_time_eq@0.6.2": {
-  "from": "LunarWingOrg/lunarwing2@db6d230c128e:ic/vendor/constant_time_eq",
+  "from": "LunarWingOrg/lunarwing2@e7ace9639ba7:ic/vendor/constant_time_eq",
   "kind": "vendor-files"
  },
  "constgebra@0.1.4": {
@@ -488,7 +488,7 @@
   "kind": "vendor-files"
  },
  "data-encoding@2.12.0": {
-  "from": "LunarWingOrg/lunarwing2@db6d230c128e:ic/vendor/data-encoding",
+  "from": "LunarWingOrg/lunarwing2@e7ace9639ba7:ic/vendor/data-encoding",
   "kind": "vendor-files"
  },
  "derive_more-impl@1.0.0": {
@@ -761,11 +761,11 @@
   "kind": "vendor-files"
  },
  "jni-macros@0.22.5": {
-  "from": "LunarWingOrg/lunarwing2@db6d230c128e:ic/vendor/jni-macros",
+  "from": "LunarWingOrg/lunarwing2@e7ace9639ba7:ic/vendor/jni-macros",
   "kind": "vendor-files"
  },
  "jni-sys-macros@0.4.1": {
-  "from": "LunarWingOrg/lunarwing2@db6d230c128e:ic/vendor/jni-sys-macros",
+  "from": "LunarWingOrg/lunarwing2@e7ace9639ba7:ic/vendor/jni-sys-macros",
   "kind": "vendor-files"
  },
  "jni-sys@0.3.1": {
@@ -773,7 +773,7 @@
   "kind": "vendor-files"
  },
  "jni-sys@0.4.1": {
-  "from": "LunarWingOrg/lunarwing2@db6d230c128e:ic/vendor/jni-sys",
+  "from": "LunarWingOrg/lunarwing2@e7ace9639ba7:ic/vendor/jni-sys",
   "kind": "vendor-files"
  },
  "jni@0.21.1": {
@@ -781,15 +781,15 @@
   "kind": "crate-sha256"
  },
  "jni@0.22.5": {
-  "from": "LunarWingOrg/lunarwing2@db6d230c128e:ic/vendor/jni",
+  "from": "LunarWingOrg/lunarwing2@e7ace9639ba7:ic/vendor/jni",
   "kind": "vendor-files"
  },
  "jobserver@0.1.36": {
-  "from": "LunarWingOrg/lunarwing2@db6d230c128e:ic/vendor/jobserver",
+  "from": "LunarWingOrg/lunarwing2@e7ace9639ba7:ic/vendor/jobserver",
   "kind": "vendor-files"
  },
  "js-sys@0.3.109": {
-  "from": "The-last-signal-project/The-last-signal-@2e10bbe2e499:server_rust/vendor/js-sys",
+  "from": "The-last-signal-project/The-last-signal-@444149fa209b:server_rust/vendor/js-sys",
   "kind": "vendor-files"
  },
  "khronos-egl@6.0.0": {
@@ -891,7 +891,7 @@
   "kind": "git"
  },
  "ndk-context@0.1.1": {
-  "from": "LunarWingOrg/lunarwing2@db6d230c128e:ic/vendor/ndk-context",
+  "from": "LunarWingOrg/lunarwing2@e7ace9639ba7:ic/vendor/ndk-context",
   "kind": "vendor-files"
  },
  "ndk-sys@0.5.0+25.2.9519653": {
@@ -1110,7 +1110,7 @@
   "kind": "crate-sha256"
  },
  "proc-macro2@1.0.113": {
-  "from": "LunarWingOrg/lunarwing2@db6d230c128e:ic/vendor/proc-macro2",
+  "from": "LunarWingOrg/lunarwing2@e7ace9639ba7:ic/vendor/proc-macro2",
   "kind": "vendor-files"
  },
  "profiling@1.0.18": {
@@ -1154,7 +1154,7 @@
   "kind": "vendor-files"
  },
  "rangemap@1.10.0": {
-  "from": "LunarWingOrg/lunarwing2@db6d230c128e:ic/vendor/rangemap",
+  "from": "LunarWingOrg/lunarwing2@e7ace9639ba7:ic/vendor/rangemap",
   "kind": "vendor-files"
  },
  "raw-window-handle@0.6.2": {
@@ -1162,7 +1162,7 @@
   "kind": "crate-sha256"
  },
  "read-fonts@0.47.0": {
-  "from": "ajouatom/openpilot@8588633c59b3:openpilot/selfdrive/ui/onroad_native/vendor/read-fonts",
+  "from": "ajouatom/openpilot@83e652968d38:openpilot/selfdrive/ui/onroad_native/vendor/read-fonts",
   "kind": "vendor-files"
  },
  "rectangle-pack@0.4.2": {
@@ -1224,7 +1224,7 @@
   "kind": "crate-sha256"
  },
  "rustix@1.1.7": {
-  "from": "LunarWingOrg/lunarwing2@db6d230c128e:ic/vendor/rustix",
+  "from": "LunarWingOrg/lunarwing2@e7ace9639ba7:ic/vendor/rustix",
   "kind": "vendor-files"
  },
  "rustversion@1.0.23": {
@@ -1252,7 +1252,7 @@
   "kind": "crate-sha256"
  },
  "send_wrapper@0.6.0": {
-  "from": "LunarWingOrg/lunarwing2@db6d230c128e:ic/vendor/send_wrapper",
+  "from": "LunarWingOrg/lunarwing2@e7ace9639ba7:ic/vendor/send_wrapper",
   "kind": "vendor-files"
  },
  "serde@1.0.230": {
@@ -1268,7 +1268,7 @@
   "kind": "vendor-files"
  },
  "serde_json@1.0.158": {
-  "from": "The-last-signal-project/The-last-signal-@2e10bbe2e499:server_rust/vendor/serde_json",
+  "from": "The-last-signal-project/The-last-signal-@444149fa209b:server_rust/vendor/serde_json",
   "kind": "vendor-files"
  },
  "sharded-slab@0.1.7": {
@@ -1288,7 +1288,7 @@
   "kind": "crate-sha256"
  },
  "simd_cesu8@1.2.1": {
-  "from": "LunarWingOrg/lunarwing2@db6d230c128e:ic/vendor/simd_cesu8",
+  "from": "LunarWingOrg/lunarwing2@e7ace9639ba7:ic/vendor/simd_cesu8",
   "kind": "vendor-files"
  },
  "simdutf8@0.1.5": {
@@ -1296,7 +1296,7 @@
   "kind": "vendor-files"
  },
  "skrifa@0.50.0": {
-  "from": "ajouatom/openpilot@8588633c59b3:openpilot/selfdrive/ui/onroad_native/vendor/skrifa",
+  "from": "ajouatom/openpilot@83e652968d38:openpilot/selfdrive/ui/onroad_native/vendor/skrifa",
   "kind": "vendor-files"
  },
  "slab@0.4.12": {
@@ -1308,7 +1308,7 @@
   "kind": "vendor-files"
  },
  "smallvec@1.16.8": {
-  "from": "The-last-signal-project/The-last-signal-@2e10bbe2e499:server_rust/vendor/smallvec",
+  "from": "The-last-signal-project/The-last-signal-@444149fa209b:server_rust/vendor/smallvec",
   "kind": "vendor-files"
  },
  "smol_str@0.2.2": {
@@ -1348,7 +1348,7 @@
   "kind": "vendor-files"
  },
  "swash@0.2.11": {
-  "from": "ajouatom/openpilot@8588633c59b3:openpilot/selfdrive/ui/onroad_native/vendor/swash",
+  "from": "ajouatom/openpilot@83e652968d38:openpilot/selfdrive/ui/onroad_native/vendor/swash",
   "kind": "vendor-files"
  },
  "syn@2.0.119": {
@@ -1400,7 +1400,7 @@
   "kind": "crate-sha256"
  },
  "tokio@1.55.1": {
-  "from": "LunarWingOrg/lunarwing2@db6d230c128e:ic/vendor/tokio",
+  "from": "LunarWingOrg/lunarwing2@e7ace9639ba7:ic/vendor/tokio",
   "kind": "vendor-files"
  },
  "toml_datetime@0.6.11": {
@@ -1424,7 +1424,7 @@
   "kind": "vendor-files"
  },
  "tracing-attributes@0.1.32": {
-  "from": "LunarWingOrg/lunarwing2@db6d230c128e:ic/vendor/tracing-attributes",
+  "from": "LunarWingOrg/lunarwing2@e7ace9639ba7:ic/vendor/tracing-attributes",
   "kind": "vendor-files"
  },
  "tracing-core@0.1.37": {
@@ -1446,7 +1446,7 @@
   "kind": "stub"
  },
  "tracing@0.1.45": {
-  "from": "LunarWingOrg/lunarwing2@db6d230c128e:ic/vendor/tracing",
+  "from": "LunarWingOrg/lunarwing2@e7ace9639ba7:ic/vendor/tracing",
   "kind": "vendor-files"
  },
  "ttf-parser@0.20.0": {
@@ -1486,7 +1486,7 @@
   "kind": "crate-sha256"
  },
  "unicode-properties@0.1.5": {
-  "from": "LunarWingOrg/lunarwing2@db6d230c128e:ic/vendor/unicode-properties",
+  "from": "LunarWingOrg/lunarwing2@e7ace9639ba7:ic/vendor/unicode-properties",
   "kind": "vendor-files"
  },
  "unicode-script@0.5.9": {
@@ -1533,23 +1533,23 @@
   "kind": "stub"
  },
  "wasm-bindgen-macro-support@0.2.132": {
-  "from": "The-last-signal-project/The-last-signal-@2e10bbe2e499:server_rust/vendor/wasm-bindgen-macro-support",
+  "from": "The-last-signal-project/The-last-signal-@444149fa209b:server_rust/vendor/wasm-bindgen-macro-support",
   "kind": "vendor-files"
  },
  "wasm-bindgen-macro@0.2.132": {
-  "from": "The-last-signal-project/The-last-signal-@2e10bbe2e499:server_rust/vendor/wasm-bindgen-macro",
+  "from": "The-last-signal-project/The-last-signal-@444149fa209b:server_rust/vendor/wasm-bindgen-macro",
   "kind": "vendor-files"
  },
  "wasm-bindgen-shared@0.2.132": {
-  "from": "The-last-signal-project/The-last-signal-@2e10bbe2e499:server_rust/vendor/wasm-bindgen-shared",
+  "from": "The-last-signal-project/The-last-signal-@444149fa209b:server_rust/vendor/wasm-bindgen-shared",
   "kind": "vendor-files"
  },
  "wasm-bindgen@0.2.132": {
-  "from": "The-last-signal-project/The-last-signal-@2e10bbe2e499:server_rust/vendor/wasm-bindgen",
+  "from": "The-last-signal-project/The-last-signal-@444149fa209b:server_rust/vendor/wasm-bindgen",
   "kind": "vendor-files"
  },
  "web-sys@0.3.109": {
-  "from": "The-last-signal-project/The-last-signal-@2e10bbe2e499:server_rust/vendor/web-sys",
+  "from": "The-last-signal-project/The-last-signal-@444149fa209b:server_rust/vendor/web-sys",
   "kind": "vendor-files"
  },
  "web-time@1.1.0": {
@@ -1589,7 +1589,7 @@
   "kind": "stub"
  },
  "windows-link@0.100.0": {
-  "from": "LunarWingOrg/lunarwing2@db6d230c128e:ic/vendor/windows-link-0.100.0",
+  "from": "LunarWingOrg/lunarwing2@e7ace9639ba7:ic/vendor/windows-link-0.100.0",
   "kind": "vendor-files"
  },
  "windows-link@0.101.0": {
@@ -1773,7 +1773,7 @@
   "kind": "crate-sha256"
  },
  "zlib-rs@0.6.10": {
-  "from": "LunarWingOrg/lunarwing2@db6d230c128e:ic/vendor/zlib-rs",
+  "from": "LunarWingOrg/lunarwing2@e7ace9639ba7:ic/vendor/zlib-rs",
   "kind": "vendor-files"
  },
  "zmij@1.0.23": {
