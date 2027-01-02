@@ -22,6 +22,11 @@ The test programs built with Bevy load `libasound` when they start. Here that
 library is not installed but unpacked under `$TC/syslib`, hence the
 `LD_LIBRARY_PATH`; without it they end with exit code 127.
 
+With `-j 2` two of these programs can be linked at the same moment, and 4 GB
+of memory is not always enough for that: the build then stops with `ld
+terminated with signal 9`. No test has failed when that happens. Run the
+command again, or with `-j 1`.
+
 ## Taking pictures
 
 There is no display here, so the page is looked at in pictures the program
