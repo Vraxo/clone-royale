@@ -75,6 +75,11 @@ pub enum ScriptAction {
     Wait(u32),
     /// Turn the wheel with the pointer at a point of the page: x, y, pixels down.
     Scroll(f32, f32, f32),
+    /// From here on a battle that is started stays in its first state, with
+    /// the overlay of `#battle-preparation` on the page, so that a picture can
+    /// show the overlay. Without this the program is through with it within
+    /// the frame of the click.
+    HoldPreparation,
 }
 
 /// How the program was asked to run.
@@ -124,6 +129,8 @@ pub struct Game {
     page_size: Arc<RwLock<(f64, f64)>>,
     /// No clock drives the battle: a script does (`--screenshot`).
     scripted: bool,
+    /// [`ScriptAction::HoldPreparation`] was done.
+    hold_preparation: bool,
 }
 
 /// The pointer and the keys, as the page sees them this frame.
@@ -180,6 +187,8 @@ fn new_game(options: &GameOptions, width: f32, height: f32) -> Game {
     }));
 
     // A scripted session must not depend on the time of day or touch the player's files.
+    // (One thing still shows the time: the date a finished replay is stamped with,
+    // which `ReplayRecorder` reads from the system itself, as the original's does.)
     let (clock, storage): (Box<dyn Clock>, Box<dyn Storage>) = if scripted {
         (
             Box::new(ManualClock::new(f64::from(options.seed.unwrap_or(1)), 0.0)),
@@ -234,6 +243,7 @@ fn new_game(options: &GameOptions, width: f32, height: f32) -> Game {
         notice: (0, 0.0),
         page_size,
         scripted,
+        hold_preparation: false,
     }
 }
 
@@ -514,11 +524,13 @@ fn drive_battle(
     let timestamp = time.elapsed_secs_f64() * 1000.0;
 
     // requestAnimationFrame: first whoever waits for a frame, then the battle loop.
-    game.navigation.animation_frame(
-        &mut game.battle,
-        &mut game.menu_audio,
-        &mut game.battle_loop,
-    );
+    if !(game.hold_preparation && game.navigation.is_starting_battle()) {
+        game.navigation.animation_frame(
+            &mut game.battle,
+            &mut game.menu_audio,
+            &mut game.battle_loop,
+        );
+    }
     if game.scripted {
         game.battle.update_hud();
     } else if let Some(elapsed) = game.battle_loop.frame(timestamp) {
@@ -604,7 +616,7 @@ fn run_script(
         return;
     }
     // A battle that is being prepared must be on screen before anything is done to it.
-    if game.navigation.is_starting_battle() {
+    if game.navigation.is_starting_battle() && !game.hold_preparation {
         return;
     }
     match job.script.pop_front() {
@@ -655,6 +667,7 @@ fn run_script(
                 job.script.push_front(ScriptAction::Wait(frames - 1));
             }
         }
+        Some(ScriptAction::HoldPreparation) => game.hold_preparation = true,
         None => {}
     }
 }
@@ -677,7 +690,9 @@ fn take_screenshot(
     }) && images
         .iter()
         .all(|node| node.image == Handle::default() || asset_server.is_loaded(&node.image));
-    let busy = !job.script.is_empty() || job.tap_down || game.navigation.is_starting_battle();
+    let busy = !job.script.is_empty()
+        || job.tap_down
+        || (game.navigation.is_starting_battle() && !game.hold_preparation);
     job.settled_frames = if loaded && !busy {
         job.settled_frames + 1
     } else {

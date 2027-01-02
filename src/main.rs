@@ -36,6 +36,8 @@ Drawing a picture without opening a window:
     --key <NAME>              Press a key, for example Escape
     --wait <FRAMES>           Let this many frames pass
     --scroll <X>,<Y>,<DOWN>   Turn the wheel by DOWN pixels with the pointer at this point
+    --hold-preparation        A battle started after this stays in its first state, under the
+                              overlay that says it is being prepared
 ";
 
 fn parse(arguments: &[String]) -> Result<Option<GameOptions>, String> {
@@ -81,6 +83,7 @@ fn parse(arguments: &[String]) -> Result<Option<GameOptions>, String> {
             "--key" => options
                 .script
                 .push(ScriptAction::Key(value(&mut index, "--key")?)),
+            "--hold-preparation" => options.script.push(ScriptAction::HoldPreparation),
             "--tap" => {
                 let text = value(&mut index, "--tap")?;
                 let point = text
