@@ -536,6 +536,74 @@ pub fn sync_clamped_fonts(size: Res<PageSize>, mut texts: Query<(&ClampedFont, &
     }
 }
 
+/// The values of an element that an `@media` rule of the original can change.
+pub struct MediaStyle {
+    /// The element's box.
+    pub node: Node,
+    /// `font-size`, when the element is a text.
+    pub font_size: Option<f32>,
+    /// `border-radius`
+    pub radius: Option<f32>,
+    /// `border-color`. Bevy has one colour for the four sides.
+    pub border_color: Option<Color>,
+}
+
+/// What the original's `@media` rules give one element. The function gets the
+/// page's size and sets the values for it, with and without the rule. It is
+/// written where the element is made. [`sync_media`] calls it.
+///
+/// The screens that [`sync_sized_screens`] builds do not need this: they are
+/// built again for the new size.
+#[derive(Component, Clone, Copy)]
+pub struct Media(pub fn(Vec2, &mut MediaStyle));
+
+/// Gives every element with a [`Media`] the values for the page's size.
+#[allow(clippy::type_complexity)]
+pub fn sync_media(
+    size: Res<PageSize>,
+    mut elements: Query<(
+        &Media,
+        &mut Node,
+        Option<&mut TextFont>,
+        Option<&mut BorderRadius>,
+        Option<&mut BorderColor>,
+    )>,
+) {
+    for (media, mut node, font, radius, border) in &mut elements {
+        let mut style = MediaStyle {
+            node: node.clone(),
+            font_size: None,
+            radius: None,
+            border_color: None,
+        };
+        (media.0)(size.0, &mut style);
+        if *node != style.node {
+            *node = style.node;
+        }
+        if let (Some(wanted), Some(mut font)) = (style.font_size, font) {
+            if font.font_size != wanted {
+                font.font_size = wanted;
+            }
+        }
+        if let (Some(wanted), Some(mut radius)) = (style.radius, radius) {
+            let corners = BorderRadius::all(Val::Px(wanted));
+            if *radius != corners {
+                *radius = corners;
+            }
+        }
+        if let (Some(wanted), Some(mut border)) = (style.border_color, border) {
+            if border.0 != wanted {
+                border.0 = wanted;
+            }
+        }
+    }
+}
+
+/// `@media (max-width: 640px) and (orientation: portrait)`
+fn narrow_portrait(page: Vec2) -> bool {
+    page.x <= 640.0 && page.y >= page.x
+}
+
 /// `text-shadow: 0 <y>px ... <color>`
 fn shadow(y: f32, color: &str) -> TextShadow {
     TextShadow {
@@ -579,6 +647,10 @@ struct ButtonStyle {
     /// A gradient (with the border) in place of `background` and `border`.
     fill: Option<GradientFill>,
     shadow: Option<BoxShadow>,
+    /// What `@media` rules change about the button's box.
+    media: Option<Media>,
+    /// What `@media` rules change about the button's text.
+    text_media: Option<Media>,
 }
 
 /// `.replay-controls button`
@@ -593,6 +665,17 @@ fn replay_button() -> ButtonStyle {
         radius: 6.0,
         fill: None,
         shadow: None,
+        // @media (max-width: 480px) { min-height: 30px; padding: 4px 7px; font-size: 9px }
+        // (A button's padding above and below never shows: its text is lower
+        // than the least height leaves room for.)
+        media: Some(Media(|page, style| {
+            let small = page.x <= 480.0;
+            style.node.min_height = Val::Px(if small { 30.0 } else { 32.0 });
+            style.node.padding = UiRect::horizontal(Val::Px(if small { 7.0 } else { 10.0 }));
+        })),
+        text_media: Some(Media(|page, style| {
+            style.font_size = Some(if page.x <= 480.0 { 9.0 } else { 10.0 });
+        })),
     }
 }
 
@@ -628,11 +711,17 @@ fn spawn_button(
     if let Some(shadow) = &style.shadow {
         button.insert(shadow.clone());
     }
+    if let Some(media) = style.media {
+        button.insert(media);
+    }
     button
         .with_children(|button| {
             let mut text = button.spawn(label(text, &fonts.sans, style.font_size, style.text));
             if let Some(readout) = readout {
                 text.insert(readout);
+            }
+            if let Some(media) = style.text_media {
+                text.insert(media);
             }
         })
         .id()
@@ -641,7 +730,10 @@ fn spawn_button(
 /// `<input type="range">` as a browser draws it under the page's
 /// `color-scheme: dark`: a grey track, filled in the accent colour up to a
 /// round thumb of that colour. (Each browser has its own drawing.)
-fn spawn_slider(parent: &mut ChildSpawnerCommands, control: Control, accent: Color) {
+///
+/// The box can be made higher than the thumb, as a `height` in the original's
+/// style sheets does: the track and the thumb stay in the middle of it.
+fn spawn_slider(parent: &mut ChildSpawnerCommands, control: Control, accent: Color) -> Entity {
     const THUMB: f32 = 16.0;
     parent
         .spawn((
@@ -695,10 +787,14 @@ fn spawn_slider(parent: &mut ChildSpawnerCommands, control: Control, accent: Col
                         Node {
                             position_type: PositionType::Absolute,
                             left: Val::Percent(0.0),
-                            top: Val::Px(0.0),
+                            top: Val::Percent(50.0),
                             width: Val::Px(THUMB),
                             height: Val::Px(THUMB),
-                            margin: UiRect::left(Val::Px(-THUMB / 2.0)),
+                            margin: UiRect {
+                                left: Val::Px(-THUMB / 2.0),
+                                top: Val::Px(-THUMB / 2.0),
+                                ..default()
+                            },
                             ..default()
                         },
                         BackgroundColor(accent),
@@ -706,7 +802,8 @@ fn spawn_slider(parent: &mut ChildSpawnerCommands, control: Control, accent: Col
                         HudPart::SliderThumb(control),
                     ));
                 });
-        });
+        })
+        .id()
 }
 
 /// `.cr3d-cost`
@@ -1555,7 +1652,6 @@ pub fn sync_topbar(
 
 /// `#replay-controls`: shown while a replay plays.
 fn spawn_replay_controls(screen: &mut ChildSpawnerCommands, fonts: &PageFonts) {
-    let ink = css("#f5e5bf");
     // #replay-controls
     screen
         .spawn((
@@ -1581,6 +1677,19 @@ fn spawn_replay_controls(screen: &mut ChildSpawnerCommands, fonts: &PageFonts) {
             GlobalZIndex(24),
             Blocker::Other,
             ShownWhen::ReplayControls,
+            // @media (max-width: 480px) { right: 6px; bottom: 6px; left: 6px; padding: 9px }
+            Media(|page, style| {
+                let small = page.x <= 480.0;
+                let edge = Val::Px(if small { 6.0 } else { 12.0 });
+                style.node.left = edge;
+                style.node.right = edge;
+                style.node.bottom = edge;
+                style.node.padding = if small {
+                    UiRect::all(Val::Px(9.0))
+                } else {
+                    UiRect::axes(Val::Px(14.0), Val::Px(12.0))
+                };
+            }),
         ))
         .with_children(|controls| {
             let row = || Node {
@@ -1591,7 +1700,8 @@ fn spawn_replay_controls(screen: &mut ChildSpawnerCommands, fonts: &PageFonts) {
             };
             // .replay-controls-top
             controls.spawn(row()).with_children(|top| {
-                top.spawn(label("BATTLE REPLAY", &fonts.sans, 16.0, ink));
+                // .replay-controls-top strong
+                top.spawn(label("BATTLE REPLAY", &fonts.magic, 10.0, css("#f5d77e")));
                 spawn_button(
                     top,
                     Control::ReplayExit,
@@ -1602,44 +1712,60 @@ fn spawn_replay_controls(screen: &mut ChildSpawnerCommands, fonts: &PageFonts) {
                     Node::default(),
                 );
             });
+            // #replay-timeline
             spawn_slider(controls, Control::ReplayTimeline, css("#f2c65d"));
             // .replay-controls-bottom
-            controls.spawn(row()).with_children(|bottom| {
-                spawn_button(
-                    bottom,
-                    Control::ReplayPlay,
-                    "Ⅱ PAUSE",
-                    Some(Readout::ReplayPlayButton),
-                    &replay_button(),
-                    fonts,
-                    Node::default(),
-                );
-                // <label> SPEED <select id="replay-speed">: a button here, which goes
-                // through the select's four speeds.
-                bottom
-                    .spawn(Node {
-                        align_items: AlignItems::Center,
-                        column_gap: Val::Px(5.0),
-                        ..default()
-                    })
-                    .with_children(|speed| {
-                        speed.spawn(label("SPEED", &fonts.sans_regular, 16.0, ink));
-                        spawn_button(
-                            speed,
-                            Control::ReplaySpeed,
-                            "1×",
-                            Some(Readout::ReplaySpeed),
-                            &replay_button(),
-                            fonts,
-                            Node::default(),
-                        );
-                    });
-                bottom.spawn((
-                    label("00:00 / 00:00", &fonts.sans_regular, 10.0, css("#d8e6f1")),
-                    Readout::ReplayTime,
-                ));
-            });
+            controls
+                .spawn((
+                    row(),
+                    // @media (max-width: 480px) { gap: 7px }
+                    Media(|page, style| {
+                        style.node.column_gap = Val::Px(if page.x <= 480.0 { 7.0 } else { 12.0 });
+                    }),
+                ))
+                .with_children(|bottom| {
+                    spawn_button(
+                        bottom,
+                        Control::ReplayPlay,
+                        "Ⅱ PAUSE",
+                        Some(Readout::ReplayPlayButton),
+                        &replay_button(),
+                        fonts,
+                        Node::default(),
+                    );
+                    // <label> SPEED <select id="replay-speed">: a button here, which goes
+                    // through the select's four speeds.
+                    // .replay-controls-bottom label
+                    bottom
+                        .spawn(Node {
+                            align_items: AlignItems::Center,
+                            column_gap: Val::Px(6.0),
+                            ..default()
+                        })
+                        .with_children(|speed| {
+                            speed.spawn(label("SPEED", &fonts.sans, 9.0, css("#9ebbd0")));
+                            spawn_button(
+                                speed,
+                                Control::ReplaySpeed,
+                                "1×",
+                                Some(Readout::ReplaySpeed),
+                                &replay_button(),
+                                fonts,
+                                Node::default(),
+                            );
+                        });
+                    bottom.spawn((
+                        label("00:00 / 00:00", &fonts.sans_regular, 10.0, css("#d8e6f1")),
+                        Readout::ReplayTime,
+                    ));
+                });
         });
+}
+
+/// `.match-result-panel .primary-button, .match-result-panel .secondary-button`:
+/// `min-height: 46px` on a narrow page in portrait.
+fn result_button_height(page: Vec2, style: &mut MediaStyle) {
+    style.node.min_height = Val::Px(if narrow_portrait(page) { 46.0 } else { 40.0 });
 }
 
 /// `#match-result`: the panel over a finished match.
@@ -1658,6 +1784,8 @@ fn spawn_match_result(screen: &mut ChildSpawnerCommands, fonts: &PageFonts) {
                 .border(1.0, css_srgba("#3c6f9d")),
         ),
         shadow: None,
+        media: Some(Media(result_button_height)),
+        text_media: None,
     };
     // .match-result .primary-button
     let primary = ButtonStyle {
@@ -1678,6 +1806,8 @@ fn spawn_match_result(screen: &mut ChildSpawnerCommands, fonts: &PageFonts) {
             10.0,
             0.0,
         )])),
+        media: Some(Media(result_button_height)),
+        text_media: None,
     };
 
     screen
@@ -1692,6 +1822,11 @@ fn spawn_match_result(screen: &mut ChildSpawnerCommands, fonts: &PageFonts) {
             GlobalZIndex(5),
             Blocker::Other,
             ShownWhen::MatchResult,
+            // On a narrow page in portrait: padding: 18px
+            Media(|page, style| {
+                style.node.padding =
+                    UiRect::all(Val::Px(if narrow_portrait(page) { 18.0 } else { 24.0 }));
+            }),
         ))
         .with_children(|overlay| {
             // .match-result-panel
@@ -1715,6 +1850,18 @@ fn spawn_match_result(screen: &mut ChildSpawnerCommands, fonts: &PageFonts) {
                     .border(1.0, css_srgba("#d4a83e")),
                     shadows(vec![drop_shadow(rgba(0, 0, 0, 0.4), 20.0, 70.0, 0.0)]),
                     HudPart::ResultPanel,
+                    // On a narrow page in portrait: width: min(100%, 320px);
+                    // padding: 22px 19px; border-radius: 16px
+                    Media(|page, style| {
+                        let narrow = narrow_portrait(page);
+                        style.node.max_width = Val::Px(if narrow { 320.0 } else { 300.0 });
+                        style.node.padding = if narrow {
+                            UiRect::axes(Val::Px(19.0), Val::Px(22.0))
+                        } else {
+                            UiRect::all(Val::Px(23.0))
+                        };
+                        style.radius = Some(if narrow { 16.0 } else { 13.0 });
+                    }),
                 ))
                 .with_children(|panel| {
                     panel.spawn(label("MATCH COMPLETE", &fonts.sans, 11.0, css("#b7d0ed")));
@@ -2769,6 +2916,8 @@ fn spawn_replays_page(page: &mut ChildSpawnerCommands, fonts: &PageFonts, sizes:
                                 .border(1.0, css_srgba("#3c6f9d")),
                         ),
                         shadow: None,
+                        media: None,
+                        text_media: None,
                     },
                     fonts,
                     Node {
@@ -2963,6 +3112,8 @@ fn secondary_button() -> ButtonStyle {
                 .border(1.0, css_srgba("#79b7df")),
         ),
         shadow: Some(menu_button_shadow()),
+        media: None,
+        text_media: None,
     }
 }
 
@@ -2981,6 +3132,8 @@ fn primary_button() -> ButtonStyle {
                 .border(1.0, css_srgba("#ffe69a")),
         ),
         shadow: Some(menu_button_shadow()),
+        media: None,
+        text_media: None,
     }
 }
 
@@ -3024,6 +3177,24 @@ fn spawn_game_menu(page: &mut ChildSpawnerCommands, fonts: &PageFonts) {
         border: UiRect::bottom(Val::Px(bottom)),
         ..default()
     };
+    // @media (max-width: 390px) { .panel-section { padding: 10px !important } }
+    fn section_padding(page: Vec2) -> UiRect {
+        UiRect::all(Val::Px(if page.x <= 390.0 { 10.0 } else { 16.0 }))
+    }
+    // @media (max-width: 640px) { .team-section { border-right: 1px solid
+    // rgba(112,129,112,.17) } }. (The two are the halves of a two-column grid
+    // there, which the open menu's `display: block` undoes; the line stays.) A
+    // Bevy border has one colour for its four sides, so a child draws this
+    // line, and its pixel is part of the section's right padding.
+    fn team_section_padding(page: Vec2) -> UiRect {
+        let line = if page.x <= 640.0 { 1.0 } else { 0.0 };
+        let padding = if page.x <= 390.0 { 10.0 } else { 16.0 };
+        UiRect {
+            right: Val::Px(padding + line),
+            ..UiRect::all(Val::Px(padding))
+        }
+    }
+    let column_line = rgba(112, 129, 112, 0.17);
 
     // body[data-controls-open="true"]::before: the veil under the open menu, with
     // `z-index: 11`. The top bar (10) is under it; the home screen (20) is above
@@ -3077,7 +3248,11 @@ fn spawn_game_menu(page: &mut ChildSpawnerCommands, fonts: &PageFonts) {
             .with_children(|panel| {
                 // .match-control-section
                 panel
-                    .spawn((section(1.0), BorderColor(line)))
+                    .spawn((
+                        section(1.0),
+                        BorderColor(line),
+                        Media(|page, style| style.node.padding = section_padding(page)),
+                    ))
                     .with_children(|controls| {
                         controls
                             .spawn(Node {
@@ -3194,12 +3369,19 @@ fn spawn_game_menu(page: &mut ChildSpawnerCommands, fonts: &PageFonts) {
 
                         // .sound-controls
                         controls
-                            .spawn(Node {
-                                flex_direction: FlexDirection::Column,
-                                row_gap: Val::Px(13.0),
-                                margin: UiRect::top(Val::Px(13.0)),
-                                ..default()
-                            })
+                            .spawn((
+                                Node {
+                                    flex_direction: FlexDirection::Column,
+                                    row_gap: Val::Px(13.0),
+                                    margin: UiRect::top(Val::Px(13.0)),
+                                    ..default()
+                                },
+                                // @media (max-width: 390px) { gap: 11px }
+                                Media(|page, style| {
+                                    style.node.row_gap =
+                                        Val::Px(if page.x <= 390.0 { 11.0 } else { 13.0 });
+                                }),
+                            ))
                             .with_children(|sound| {
                                 for (name, value, control) in [
                                     (
@@ -3240,7 +3422,20 @@ fn spawn_game_menu(page: &mut ChildSpawnerCommands, fonts: &PageFonts) {
                                                         value,
                                                     ));
                                                 });
-                                            spawn_slider(volume, control, css("#ffca4f"));
+                                            // .volume-control input: `height: 16px`; on a
+                                            // narrow page in portrait `height: 22px`
+                                            let slider =
+                                                spawn_slider(volume, control, css("#ffca4f"));
+                                            volume.commands().entity(slider).insert(Media(
+                                                |page, style| {
+                                                    style.node.height =
+                                                        Val::Px(if narrow_portrait(page) {
+                                                            22.0
+                                                        } else {
+                                                            16.0
+                                                        });
+                                                },
+                                            ));
                                         });
                                 }
                             });
@@ -3332,21 +3527,61 @@ fn spawn_game_menu(page: &mut ChildSpawnerCommands, fonts: &PageFonts) {
                     });
 
                 // .team-section, twice
-                for (title, side, readouts) in [
+                for (second, title, side, readouts) in [
                     (
+                        false,
                         "YOUR SIDE",
                         Readout::YourSide,
                         [Readout::BlueUnits, Readout::BlueTowers, Readout::BluePlayed],
                     ),
                     (
+                        true,
                         "OPPONENT",
                         Readout::OpponentSide,
                         [Readout::RedUnits, Readout::RedTowers, Readout::RedPlayed],
                     ),
                 ] {
+                    let media: fn(Vec2, &mut MediaStyle) = if second {
+                        // @media (max-width: 640px) { .control-panel
+                        // .panel-section:nth-child(3) { border-bottom: 1px solid
+                        // rgba(112,129,112,.17) } }
+                        |page, style| {
+                            let thin = page.x <= 640.0;
+                            style.node.padding = team_section_padding(page);
+                            style.node.border =
+                                UiRect::bottom(Val::Px(if thin { 1.0 } else { 2.0 }));
+                            style.border_color = Some(if thin {
+                                rgba(112, 129, 112, 0.17)
+                            } else {
+                                rgba(68, 101, 131, 0.2)
+                            });
+                        }
+                    } else {
+                        |page, style| style.node.padding = team_section_padding(page)
+                    };
                     panel
-                        .spawn((section(2.0), BorderColor(rule)))
+                        .spawn((section(2.0), BorderColor(rule), Media(media)))
                         .with_children(|team| {
+                            // The `border-right` of pages up to 640px wide (see
+                            // `team_section_padding`).
+                            team.spawn((
+                                Node {
+                                    position_type: PositionType::Absolute,
+                                    right: Val::Px(0.0),
+                                    top: Val::Px(0.0),
+                                    bottom: Val::Px(0.0),
+                                    width: Val::Px(1.0),
+                                    ..default()
+                                },
+                                BackgroundColor(column_line),
+                                Media(|page, style| {
+                                    style.node.display = if page.x <= 640.0 {
+                                        Display::Flex
+                                    } else {
+                                        Display::None
+                                    };
+                                }),
+                            ));
                             team.spawn(heading()).with_children(|row| {
                                 row.spawn(label(title, &fonts.magic, 11.0, heading_ink));
                                 // .team-label
@@ -3389,7 +3624,7 @@ fn spawn_game_menu(page: &mut ChildSpawnerCommands, fonts: &PageFonts) {
                         });
                 }
 
-                // .event-section
+                // .event-section: `min-height: 143px`; none on pages up to 640px wide
                 panel
                     .spawn((
                         Node {
@@ -3397,6 +3632,11 @@ fn spawn_game_menu(page: &mut ChildSpawnerCommands, fonts: &PageFonts) {
                             ..section(2.0)
                         },
                         BorderColor(rule),
+                        Media(|page, style| {
+                            style.node.padding = section_padding(page);
+                            style.node.min_height =
+                                Val::Px(if page.x <= 640.0 { 0.0 } else { 143.0 });
+                        }),
                     ))
                     .with_children(|events| {
                         events
@@ -3424,7 +3664,8 @@ fn spawn_game_menu(page: &mut ChildSpawnerCommands, fonts: &PageFonts) {
                                     ),
                                 ));
                             });
-                        // #event-feed: `display: grid; gap: 8px`
+                        // #event-feed: `display: grid; gap: 8px`; `gap: 5px` on pages
+                        // up to 640px wide
                         events.spawn((
                             Node {
                                 flex_direction: FlexDirection::Column,
@@ -3432,24 +3673,60 @@ fn spawn_game_menu(page: &mut ChildSpawnerCommands, fonts: &PageFonts) {
                                 ..default()
                             },
                             HudPart::EventFeed,
+                            Media(|page, style| {
+                                style.node.row_gap =
+                                    Val::Px(if page.x <= 640.0 { 5.0 } else { 8.0 });
+                            }),
                         ));
                     });
 
-                // .panel-footer
+                // .panel-footer: `padding: 12px 18px`; `11px 14px` on pages up to
+                // 820px wide
                 panel
-                    .spawn(Node {
-                        flex_shrink: 0.0,
-                        justify_content: JustifyContent::SpaceBetween,
-                        column_gap: Val::Px(8.0),
-                        padding: UiRect::axes(Val::Px(18.0), Val::Px(12.0)),
-                        ..default()
-                    })
+                    .spawn((
+                        Node {
+                            flex_shrink: 0.0,
+                            justify_content: JustifyContent::SpaceBetween,
+                            column_gap: Val::Px(8.0),
+                            padding: UiRect::axes(Val::Px(18.0), Val::Px(12.0)),
+                            ..default()
+                        },
+                        Media(|page, style| {
+                            style.node.padding = if page.x <= 820.0 {
+                                UiRect::axes(Val::Px(14.0), Val::Px(11.0))
+                            } else {
+                                UiRect::axes(Val::Px(18.0), Val::Px(12.0))
+                            };
+                        }),
+                    ))
                     .with_children(|footer| {
                         footer.spawn(label("PROTOTYPE 0.2", &fonts.sans, 10.0, soft));
                         footer.spawn(label("LOCAL PLAYER MATCH", &fonts.sans, 10.0, soft));
                     });
             });
     });
+}
+
+/// `#game-controls`: its `width` and its `max-height` on a page of this size.
+fn game_menu_panel_size(page: Vec2, developer: bool) -> (f32, f32) {
+    let small = page.x <= 640.0;
+    // width: min(430px, 100vw - 28px), and min(430px, 100vw - 24px) on pages up
+    // to 640px wide. In developer mode min(360px, 100vw - 28px) at every width.
+    let width = if developer {
+        (page.x - 28.0).min(360.0)
+    } else if small {
+        (page.x - 24.0).min(430.0)
+    } else {
+        (page.x - 28.0).min(430.0)
+    };
+    // max-height: min(820px, 100dvh - 32px, 92dvh), and 100dvh - 28px on pages up
+    // to 640px wide.
+    let highest = if small {
+        page.y - 28.0
+    } else {
+        820.0f32.min(page.y - 32.0).min(page.y * 0.92)
+    };
+    (width, highest)
 }
 
 /// The game menu's layer (above the home screen when opened there), and
@@ -3899,15 +4176,10 @@ pub fn sync_hud(
             }
             HudPart::NoticeBox => node.min_width = px((width - 36.0).min(280.0)),
             HudPart::GameMenuPanel => {
-                // width: min(430px, 100vw - 28px); 360px in developer mode.
-                let widest = if game.battle.body.developer {
-                    360.0
-                } else {
-                    430.0
-                };
-                node.width = px((width - 28.0).min(widest));
-                // max-height: min(820px, 100dvh - 32px, 92dvh)
-                node.max_height = px(820.0f32.min(size.0.y - 32.0).min(size.0.y * 0.92));
+                let (panel_width, highest) =
+                    game_menu_panel_size(size.0, game.battle.body.developer);
+                node.width = px(panel_width);
+                node.max_height = px(highest);
             }
             HudPart::PreparationFill => {
                 node.width = Val::Percent(game.navigation.preparation_progress as f32);
@@ -4015,6 +4287,8 @@ pub fn sync_replay_list(
                     .border(1.0, css_srgba("#3c6f9d")),
             ),
             shadow: None,
+            media: None,
+            text_media: None,
         };
         for (index, row) in library.local_replay_list.iter().enumerate() {
             // .replay-row: a row with the buttons at its right end; up to
@@ -4143,7 +4417,13 @@ pub fn sync_event_feed(
                     BackgroundColor(css("#65dc9a")),
                     BorderRadius::MAX,
                 ));
-                item.spawn(label(line, &fonts.sans_regular, 12.0, css("#47627a")));
+                // `font-size: 12px`; `11px` on pages up to 420px wide
+                item.spawn((
+                    label(line, &fonts.sans_regular, 12.0, css("#47627a")),
+                    Media(|page, style| {
+                        style.font_size = Some(if page.x <= 420.0 { 11.0 } else { 12.0 });
+                    }),
+                ));
             });
         }
     });
@@ -4254,6 +4534,7 @@ pub fn measure_page(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use bevy::ecs::system::RunSystemOnce;
 
     #[test]
     fn reads_css_colours() {
@@ -4331,5 +4612,292 @@ mod tests {
         assert_eq!(library(540.0, 960.0), library(540.0, 600.0));
         assert_eq!(library(400.0, 800.0), library(400.0, 600.0));
         assert_ne!(library(421.0, 800.0), library(420.0, 800.0));
+    }
+
+    /// The parts of the battle page that have `@media` rules, as `setup_page`
+    /// makes them, in a world without a renderer.
+    struct MediaPage(World);
+
+    impl MediaPage {
+        fn new() -> MediaPage {
+            let mut world = World::new();
+            world.insert_resource(PageSize(Vec2::new(1280.0, 720.0)));
+            let fonts = PageFonts {
+                magic: Handle::default(),
+                sans: Handle::default(),
+                sans_regular: Handle::default(),
+            };
+            world
+                .commands()
+                .spawn(Node::default())
+                .with_children(|page| {
+                    spawn_replay_controls(page, &fonts);
+                    spawn_match_result(page, &fonts);
+                    spawn_game_menu(page, &fonts);
+                });
+            world.flush();
+            MediaPage(world)
+        }
+
+        /// Gives the page this size, as a resized window does.
+        fn resize(&mut self, width: f32, height: f32) -> &mut MediaPage {
+            self.0.resource_mut::<PageSize>().0 = Vec2::new(width, height);
+            self.0.run_system_once(sync_media).expect("sync_media runs");
+            self
+        }
+
+        /// The one element that carries this component.
+        fn find<C: Component + PartialEq + std::fmt::Debug>(&mut self, wanted: C) -> Entity {
+            let mut query = self.0.query::<(Entity, &C)>();
+            let found: Vec<Entity> = query
+                .iter(&self.0)
+                .filter(|(_, component)| **component == wanted)
+                .map(|(entity, _)| entity)
+                .collect();
+            assert_eq!(found.len(), 1, "elements with {wanted:?}");
+            found[0]
+        }
+
+        fn node(&self, element: Entity) -> &Node {
+            self.0.get::<Node>(element).expect("an element has a box")
+        }
+
+        fn parent(&self, element: Entity) -> Entity {
+            self.0
+                .get::<ChildOf>(element)
+                .expect("it has a parent")
+                .parent()
+        }
+
+        fn child(&self, element: Entity, index: usize) -> Entity {
+            self.0.get::<Children>(element).expect("it has children")[index]
+        }
+
+        fn font_size(&self, text: Entity) -> f32 {
+            self.0.get::<TextFont>(text).expect("a text").font_size
+        }
+    }
+
+    fn all(value: f32) -> UiRect {
+        UiRect::all(Val::Px(value))
+    }
+
+    /// `padding: <vertical>px <horizontal>px`
+    fn sides(vertical: f32, horizontal: f32) -> UiRect {
+        UiRect::axes(Val::Px(horizontal), Val::Px(vertical))
+    }
+
+    /// `.replay-controls` and what is in it: `@media (max-width: 480px)` of
+    /// the original's `src/decks/decks.css`.
+    #[test]
+    fn replay_controls_shrink_on_pages_up_to_480_wide() {
+        let mut page = MediaPage::new();
+        let controls = page.find(ShownWhen::ReplayControls);
+        let exit = page.find(Control::ReplayExit);
+        let exit_text = page.child(exit, 0);
+        let play = page.find(Control::ReplayPlay);
+        let bottom_row = page.parent(play);
+
+        for height in [300.0, 800.0] {
+            page.resize(481.0, height);
+            let node = page.node(controls);
+            assert_eq!(
+                (node.left, node.right, node.bottom),
+                (Val::Px(12.0), Val::Px(12.0), Val::Px(12.0))
+            );
+            assert_eq!(node.padding, sides(12.0, 14.0));
+            assert_eq!(page.node(bottom_row).column_gap, Val::Px(12.0));
+            assert_eq!(page.node(exit).min_height, Val::Px(32.0));
+            assert_eq!(page.node(exit).padding, UiRect::horizontal(Val::Px(10.0)));
+            assert_eq!(page.font_size(exit_text), 10.0);
+
+            page.resize(480.0, height);
+            let node = page.node(controls);
+            assert_eq!(
+                (node.left, node.right, node.bottom),
+                (Val::Px(6.0), Val::Px(6.0), Val::Px(6.0))
+            );
+            assert_eq!(node.padding, all(9.0));
+            assert_eq!(page.node(bottom_row).column_gap, Val::Px(7.0));
+            assert_eq!(page.node(exit).min_height, Val::Px(30.0));
+            assert_eq!(page.node(exit).padding, UiRect::horizontal(Val::Px(7.0)));
+            assert_eq!(page.font_size(exit_text), 9.0);
+        }
+    }
+
+    /// `.match-result` and what is in it: `@media (max-width: 640px) and
+    /// (orientation: portrait)` of the original's `src/app/home-mobile.css`.
+    #[test]
+    fn the_result_panel_changes_on_narrow_pages_in_portrait() {
+        let mut page = MediaPage::new();
+        let overlay = page.find(ShownWhen::MatchResult);
+        let panel = page.find(HudPart::ResultPanel);
+        let buttons = [
+            page.find(Control::PlayAgain),
+            page.find(Control::WatchReplay),
+        ];
+
+        // Wider than 640px, and up to 640px wide but wider than high.
+        for (width, height) in [(1280.0, 720.0), (641.0, 960.0), (640.0, 639.0)] {
+            page.resize(width, height);
+            assert_eq!(page.node(overlay).padding, all(24.0), "{width}x{height}");
+            assert_eq!(page.node(panel).max_width, Val::Px(300.0));
+            assert_eq!(page.node(panel).padding, all(23.0));
+            assert_eq!(
+                page.0.get::<BorderRadius>(panel),
+                Some(&BorderRadius::all(Val::Px(13.0)))
+            );
+            for button in buttons {
+                assert_eq!(page.node(button).min_height, Val::Px(40.0));
+            }
+        }
+        // A square page counts as portrait.
+        for (width, height) in [(640.0, 960.0), (640.0, 640.0), (380.0, 700.0)] {
+            page.resize(width, height);
+            assert_eq!(page.node(overlay).padding, all(18.0), "{width}x{height}");
+            assert_eq!(page.node(panel).max_width, Val::Px(320.0));
+            assert_eq!(page.node(panel).padding, sides(22.0, 19.0));
+            assert_eq!(
+                page.0.get::<BorderRadius>(panel),
+                Some(&BorderRadius::all(Val::Px(16.0)))
+            );
+            for button in buttons {
+                assert_eq!(page.node(button).min_height, Val::Px(46.0));
+            }
+        }
+    }
+
+    /// `#game-controls` and what is in it. The limits, from the original's
+    /// style sheets: 820px (`battle.css`), 640px (`battle.css`, `overlays.css`),
+    /// 640px in portrait (`home-mobile.css`), 390px (`battle.css`).
+    #[test]
+    fn the_game_menu_changes_at_the_style_sheets_limits() {
+        let mut page = MediaPage::new();
+        let panel = page.find(HudPart::GameMenuPanel);
+        let sections: Vec<Entity> = (0..5).map(|index| page.child(panel, index)).collect();
+        let [controls, first_team, second_team, events, footer] = sections[..] else {
+            panic!("the game menu has four sections and a footer");
+        };
+        let feed = page.find(HudPart::EventFeed);
+        assert_eq!(page.parent(feed), events);
+        let sliders = [
+            page.find(Control::SoundEffectsVolume),
+            page.find(Control::MusicVolume),
+        ];
+        let sound_controls = page.parent(page.parent(sliders[0]));
+        assert_eq!(page.parent(sound_controls), controls);
+        let timeline = page.find(Control::ReplayTimeline);
+        let rule = rgba(68, 101, 131, 0.2);
+        let column_line = rgba(112, 129, 112, 0.17);
+
+        // .panel-footer { padding: 12px 18px }, and 11px 14px up to 820px.
+        assert_eq!(
+            page.resize(821.0, 600.0).node(footer).padding,
+            sides(12.0, 18.0)
+        );
+        assert_eq!(
+            page.resize(820.0, 600.0).node(footer).padding,
+            sides(11.0, 14.0)
+        );
+
+        // Up to 640px wide, whichever way the page is turned.
+        for height in [400.0, 960.0] {
+            page.resize(641.0, height);
+            assert_eq!(page.node(events).min_height, Val::Px(143.0));
+            assert_eq!(page.node(feed).row_gap, Val::Px(8.0));
+            for team in [first_team, second_team] {
+                assert_eq!(page.node(team).padding, all(16.0));
+                assert_eq!(page.node(team).border, UiRect::bottom(Val::Px(2.0)));
+                assert_eq!(
+                    page.0.get::<BorderColor>(team).map(|color| color.0),
+                    Some(rule)
+                );
+                assert_eq!(page.node(page.child(team, 0)).display, Display::None);
+            }
+
+            page.resize(640.0, height);
+            assert_eq!(page.node(events).min_height, Val::Px(0.0));
+            assert_eq!(page.node(feed).row_gap, Val::Px(5.0));
+            for team in [first_team, second_team] {
+                // `border-right: 1px solid`: a line of its own, its pixel in the padding.
+                let line = page.child(team, 0);
+                assert_eq!(page.node(line).display, Display::Flex);
+                assert_eq!(page.node(line).width, Val::Px(1.0));
+                assert_eq!(
+                    page.0.get::<BackgroundColor>(line).map(|color| color.0),
+                    Some(column_line)
+                );
+                assert_eq!(
+                    page.node(team).padding,
+                    UiRect {
+                        right: Val::Px(17.0),
+                        ..all(16.0)
+                    }
+                );
+            }
+            // The first keeps its line below; the second gets the thin one.
+            assert_eq!(page.node(first_team).border, UiRect::bottom(Val::Px(2.0)));
+            assert_eq!(
+                page.0.get::<BorderColor>(first_team).map(|color| color.0),
+                Some(rule)
+            );
+            assert_eq!(page.node(second_team).border, UiRect::bottom(Val::Px(1.0)));
+            assert_eq!(
+                page.0.get::<BorderColor>(second_team).map(|color| color.0),
+                Some(column_line)
+            );
+        }
+
+        // .volume-control input { height: 16px }, and 22px on a narrow page in
+        // portrait. The replay's timeline has no such rule.
+        for (width, height, high) in [
+            (641.0, 960.0, 16.0),
+            (640.0, 639.0, 16.0),
+            (640.0, 640.0, 22.0),
+            (380.0, 700.0, 22.0),
+        ] {
+            page.resize(width, height);
+            for slider in sliders {
+                assert_eq!(page.node(slider).height, Val::Px(high), "{width}x{height}");
+            }
+            assert_eq!(page.node(timeline).height, Val::Px(16.0));
+        }
+
+        // .panel-section { padding: 10px !important } and .sound-controls
+        // { gap: 11px } up to 390px.
+        page.resize(391.0, 700.0);
+        assert_eq!(page.node(controls).padding, all(16.0));
+        assert_eq!(page.node(events).padding, all(16.0));
+        assert_eq!(page.node(sound_controls).row_gap, Val::Px(13.0));
+        page.resize(390.0, 700.0);
+        assert_eq!(page.node(controls).padding, all(10.0));
+        assert_eq!(page.node(events).padding, all(10.0));
+        assert_eq!(
+            page.node(first_team).padding,
+            UiRect {
+                right: Val::Px(11.0),
+                ..all(10.0)
+            }
+        );
+        assert_eq!(page.node(sound_controls).row_gap, Val::Px(11.0));
+    }
+
+    /// `#game-controls`: `width` and `max-height`.
+    #[test]
+    fn the_game_menu_s_panel_follows_the_page() {
+        let size =
+            |x: f32, y: f32, developer: bool| game_menu_panel_size(Vec2::new(x, y), developer);
+        // min(430px, 100vw - 28px); min(820px, 100dvh - 32px, 92dvh)
+        assert_eq!(size(1280.0, 720.0, false), (430.0, 720.0 * 0.92));
+        assert_eq!(size(1280.0, 1000.0, false), (430.0, 820.0));
+        assert_eq!(size(1280.0, 300.0, false), (430.0, 268.0));
+        assert_eq!(size(641.0, 400.0, false), (430.0, 368.0));
+        // Up to 640px: min(430px, 100vw - 24px); 100dvh - 28px
+        assert_eq!(size(640.0, 400.0, false), (430.0, 372.0));
+        assert_eq!(size(400.0, 800.0, false), (376.0, 772.0));
+        // Developer mode: min(360px, 100vw - 28px) at every width.
+        assert_eq!(size(1280.0, 720.0, true), (360.0, 720.0 * 0.92));
+        assert_eq!(size(400.0, 800.0, true), (360.0, 772.0));
+        assert_eq!(size(380.0, 700.0, true), (352.0, 672.0));
     }
 }

@@ -44,8 +44,9 @@ use crate::battle::render3d::battle_scene::{screen_to_world, ViewRect};
 use crate::host::audio::{drive_audio, AudioOutputPlugin};
 use crate::host::page::{
     attach_gradients, measure_page, scroll_page, setup_page, sync_clamped_fonts, sync_event_feed,
-    sync_game_menu, sync_hud, sync_readouts, sync_replay_list, sync_shown, sync_sized_screens,
-    sync_topbar, Blocker, CardCharge, Control, Gradient, PageFonts, PageRects, PageSize, Target,
+    sync_game_menu, sync_hud, sync_media, sync_readouts, sync_replay_list, sync_shown,
+    sync_sized_screens, sync_topbar, Blocker, CardCharge, Control, Gradient, PageFonts, PageRects,
+    PageSize, Target,
 };
 use crate::host::scene::{
     reset_animations, setup_battle_scene, sync_battle_scene, sync_preview, BattleCamera,
@@ -806,6 +807,9 @@ pub fn run(options: GameOptions) -> AppExit {
                 sync_event_feed,
                 scroll_page,
             ),
+            // After the systems above: `sync_event_feed` makes elements that
+            // carry `@media` rules of their own.
+            sync_media,
             attach_gradients,
         )
             .chain(),
